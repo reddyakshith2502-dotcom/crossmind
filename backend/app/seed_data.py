@@ -1,0 +1,471 @@
+from __future__ import annotations
+
+from app.models import DependencyEdge, MemoryRecord, ServiceNode, UserRoleProfile
+
+ROLES: list[UserRoleProfile] = [
+    UserRoleProfile(
+        id="dev_payments",
+        name="Priya Nair",
+        title="Senior Software Engineer",
+        team="Core Payments",
+        allowed_scopes=["public_org", "engineering", "payments_core"],
+        description="Core Payments backend engineer. Can access engineering & payments core memories, but not restricted security HSM records.",
+    ),
+    UserRoleProfile(
+        id="new_hire",
+        name="Alex Rivera",
+        title="Software Engineer (Week 2)",
+        team="Checkout UI",
+        allowed_scopes=["public_org", "engineering"],
+        description="Onboarding engineer on Checkout UI. Restricted from internal Core Payments secrets and Security-restricted compliance records.",
+    ),
+    UserRoleProfile(
+        id="lead_eng",
+        name="Maya Lin",
+        title="Staff Engineering Lead",
+        team="Platform Architecture",
+        allowed_scopes=["public_org", "engineering", "payments_core"],
+        description="Cross-team engineering lead overseeing API contracts, blast radius reviews, and release gates.",
+    ),
+    UserRoleProfile(
+        id="sec_arch",
+        name="Marcus Vance",
+        title="Principal Security Architect",
+        team="Identity & Auth",
+        allowed_scopes=["public_org", "engineering", "payments_core", "security_restricted"],
+        description="Full organizational clearance including security-restricted HSM, cryptographic key, and compliance records.",
+    ),
+]
+
+SERVICES: list[ServiceNode] = [
+    ServiceNode(
+        id="checkout-web",
+        name="Checkout Web App",
+        kind="service",
+        team="Checkout UI",
+        owner="Elena Rostova",
+        criticality="tier-1",
+        description="Merchant-facing React checkout experience consuming Payment Intent API v2 and Edge Gateway.",
+        tech_stack=["React 19", "TypeScript", "Edge CDN"],
+        x=110,
+        y=165,
+    ),
+    ServiceNode(
+        id="api-gateway",
+        name="Edge API Gateway",
+        kind="gateway",
+        team="Cloud Platform",
+        owner="Devon Brooks",
+        criticality="tier-0",
+        description="Public ingress router handling TLS termination, rate limits, and auth token forwarding.",
+        tech_stack=["Envoy", "Go", "Kubernetes"],
+        x=320,
+        y=165,
+    ),
+    ServiceNode(
+        id="payment-auth",
+        name="Payment Auth Service",
+        kind="service",
+        team="Identity & Auth",
+        owner="Marcus Vance",
+        criticality="tier-0",
+        description="Validates merchant signatures, legacy HMAC-SHA256 bank tokens, and scoped OAuth sessions.",
+        tech_stack=["Python", "FastAPI", "HSM"],
+        x=320,
+        y=350,
+    ),
+    ServiceNode(
+        id="payment-api",
+        name="Payment Intent API v2",
+        kind="api",
+        team="Core Payments",
+        owner="Priya Nair",
+        criticality="tier-0",
+        description="Core payment orchestration API managing authorizations, captures, idempotency, and response schemas.",
+        tech_stack=["Python", "FastAPI", "gRPC"],
+        x=560,
+        y=165,
+    ),
+    ServiceNode(
+        id="analytics-stream",
+        name="Analytics & Telemetry",
+        kind="service",
+        team="Checkout UI",
+        owner="Elena Rostova",
+        criticality="tier-2",
+        description="Real-time merchant conversion & transaction reporting pipeline parsing Payment API payloads.",
+        tech_stack=["Kafka", "ClickHouse", "Flink"],
+        x=780,
+        y=75,
+    ),
+    ServiceNode(
+        id="reconciliation-svc",
+        name="Reconciliation Engine",
+        kind="service",
+        team="Ledger & Data",
+        owner="Marcus Chen",
+        criticality="tier-1",
+        description="Automated T+0 / T+1 settlement matcher verifying transaction identifiers against bank clearing files.",
+        tech_stack=["Go", "Temporal", "PostgreSQL"],
+        x=790,
+        y=235,
+    ),
+    ServiceNode(
+        id="ledger-db",
+        name="Ledger Core DB",
+        kind="database",
+        team="Ledger & Data",
+        owner="Marcus Chen",
+        criticality="tier-0",
+        description="Double-entry financial ledger on PostgreSQL 16 behind PgBouncer transaction pooling.",
+        tech_stack=["PostgreSQL 16", "PgBouncer", "Patroni"],
+        x=560,
+        y=360,
+    ),
+    ServiceNode(
+        id="settlement-batch",
+        name="Batch Settlement Worker",
+        kind="service",
+        team="Core Payments",
+        owner="Priya Nair",
+        criticality="tier-1",
+        description="Scheduled high-volume payout batch processor writing settlement batches to Ledger Core DB.",
+        tech_stack=["Python", "Celery", "PostgreSQL"],
+        x=790,
+        y=385,
+    ),
+]
+
+DEPENDENCY_EDGES: list[DependencyEdge] = [
+    DependencyEdge(
+        id="edge-1",
+        source="checkout-web",
+        target="api-gateway",
+        relationship="Routes all merchant checkout calls through Edge Gateway",
+        protocol="HTTPS / REST",
+        status="verified",
+        evidence_ref="ADR-004 · Platform Ingress Spec",
+        evidence_summary="Terraform ingress & Envoy route definitions explicitly bind checkout.velocepay.io to api-gateway.",
+        check_recommendation="Verify gateway route schema & CORS headers.",
+    ),
+    DependencyEdge(
+        id="edge-2",
+        source="api-gateway",
+        target="payment-auth",
+        relationship="Validates request HMAC/OAuth signatures before upstream routing",
+        protocol="gRPC mTLS",
+        status="verified",
+        evidence_ref="PR-1204 · Envoy ExtAuthz Filter",
+        evidence_summary="Envoy ext_authz filter enforces synchronous call to payment-auth on /v2/payments/*.",
+        check_recommendation="Run ext_authz contract suite and verify header propagation.",
+    ),
+    DependencyEdge(
+        id="edge-3",
+        source="api-gateway",
+        target="payment-api",
+        relationship="Forwards authorized payment requests to Payment Intent API v2",
+        protocol="HTTP/2 REST",
+        status="verified",
+        evidence_ref="OpenAPI v2.4 · Gateway Upstream",
+        evidence_summary="Gateway forwards /v2/payments/authorize directly to payment-api cluster.",
+        check_recommendation="Validate OpenAPI v2.4 backward compatibility.",
+    ),
+    DependencyEdge(
+        id="edge-4",
+        source="payment-api",
+        target="checkout-web",
+        relationship="Checkout UI parses Payment Intent response JSON fields (status, client_secret, next_action)",
+        protocol="JSON Response Contract",
+        status="verified",
+        evidence_ref="PR-1690 · Checkout SDK v3.2",
+        evidence_summary="Checkout SDK destructures response.data.status and response.data.next_action.redirect_url.",
+        check_recommendation="Check TypeScript SDK response field names, nullability, and types.",
+    ),
+    DependencyEdge(
+        id="edge-5",
+        source="payment-api",
+        target="analytics-stream",
+        relationship="Publishes payment intent events & response payloads for merchant dashboards",
+        protocol="Kafka Topic: payments.v2.events",
+        status="inferred",
+        evidence_ref="PR-1842 + TEAMS-104 (Conflicting docs)",
+        evidence_summary="Analytics Flink job parses transaction_ref_id and settlement_window from serialized API response envelopes.",
+        check_recommendation="Verify Flink Avro/JSON parser against any renamed or nested response fields.",
+    ),
+    DependencyEdge(
+        id="edge-6",
+        source="payment-api",
+        target="reconciliation-svc",
+        relationship="Relies on canonical transaction_ref_id and idempotency_key format",
+        protocol="Webhook + Ledger Event",
+        status="verified",
+        evidence_ref="INC-289 Post-Mortem & Contract Test #44",
+        evidence_summary="Reconciliation Engine joins bank clearing records using transaction_ref_id emitted by payment-api.",
+        check_recommendation="Verify transaction_ref_id prefix, length, and deterministic checksum.",
+    ),
+    DependencyEdge(
+        id="edge-7",
+        source="payment-api",
+        target="ledger-db",
+        relationship="Writes double-entry authorization holds via transactional outbox",
+        protocol="PostgreSQL / PgBouncer",
+        status="verified",
+        evidence_ref="ADR-019 · Idempotent Outbox Pattern",
+        evidence_summary="Payment API writes ledger postings within transaction boundaries on ledger-db.",
+        check_recommendation="Verify SQL migration compatibility & connection pool budget.",
+    ),
+    DependencyEdge(
+        id="edge-8",
+        source="reconciliation-svc",
+        target="payment-auth",
+        relationship="Verifies x-veloce-sig webhook signature header on settlement callbacks",
+        protocol="HMAC-SHA256 Header",
+        status="verified",
+        evidence_ref="INC-289 · OAuth3 Migration Rollback",
+        evidence_summary="Reconciliation webhook consumer failed in 2024 Q3 when payment-auth briefly swapped signature headers.",
+        check_recommendation="Confirm legacy NordicBank & Reconciliation webhook consumers support new header format.",
+    ),
+    DependencyEdge(
+        id="edge-9",
+        source="settlement-batch",
+        target="ledger-db",
+        relationship="Writes bulk payout settlement rows through PgBouncer",
+        protocol="PostgreSQL / PgBouncer",
+        status="verified",
+        evidence_ref="ADR-022 · Batch Settlement Architecture",
+        evidence_summary="Nightly settlement worker opens pooled transactions against ledger-db primary.",
+        check_recommendation="Check PgBouncer max_client_conn and lock contention under peak batch load.",
+    ),
+    DependencyEdge(
+        id="edge-10",
+        source="reconciliation-svc",
+        target="analytics-stream",
+        relationship="May emit daily settlement variance metrics to ClickHouse reporting",
+        protocol="Internal Event Bus",
+        status="unconfirmed",
+        evidence_ref="TEAMS-219 · Unverified Slack mention",
+        evidence_summary="Mentioned in a Feb engineering thread as an experimental sink; no formal contract test found in repo.",
+        check_recommendation="Confirm with Marcus Chen (Ledger & Data) whether this sink is active in production.",
+    ),
+]
+
+INITIAL_MEMORIES: list[MemoryRecord] = [
+    MemoryRecord(
+        id="mem-001",
+        category="opinion_rationale",
+        title="ADR-014: Why VelocePay Retained Legacy HMAC-SHA256 Payment Auth Over OAuth3",
+        content=(
+            "Identity & Auth evaluated migrating Payment Auth Service to OAuth3 Token Exchange in 2024. "
+            "The team decided to retain the legacy HMAC-SHA256 signing flow because OAuth3 Token Exchange "
+            "did not support deterministic body-hash payload signing required by two tier-1 acquiring bank "
+            "integrations: NordicBank Gateway v3 and PacificClearing ISO-20022 bridge."
+        ),
+        rationale=(
+            "Maintaining deterministic HMAC-SHA256 prevented breaking two revenue-critical bank rails (~38% of EU/APAC volume) "
+            "while NordicBank completed their v4 API rollout."
+        ),
+        outcome="Approved & active; migration deferred until NordicBank v4 and PacificClearing upgrades are verified.",
+        source_type="adr",
+        source_ref="ADR-014 · docs/architecture/adr-014-payment-auth.md",
+        source_author="Marcus Vance (Security Architect)",
+        timestamp="2024-06-18T10:15:00Z",
+        team="Identity & Auth",
+        service_ids=["payment-auth", "api-gateway", "reconciliation-svc"],
+        tags=["authentication", "oauth3", "hmac", "legacy-integration", "payment-auth"],
+        permission_scope="engineering",
+        confidence=0.98,
+    ),
+    MemoryRecord(
+        id="mem-002",
+        category="experience",
+        title="INC-289: Q3 2024 OAuth3 Pilot Rollback & Reconciliation Failure",
+        content=(
+            "In September 2024, Core Payments piloted OAuth3 bearer tokens on staging-canary for Payment Auth Service. "
+            "When traffic hit the Reconciliation Engine callback consumer, signature verification failed because "
+            "Reconciliation Engine expected the x-veloce-sig HMAC header and rejected JWT assertions. Two legacy bank "
+            "webhooks also timed out waiting for JWKS key resolution, causing a 42-minute settlement stall."
+        ),
+        rationale="Canary lacked end-to-end replay against legacy bank simulators and reconciliation webhooks.",
+        outcome="Rolled back in 42 minutes; migration formally postponed in Jira PAY-812 until both integrations update.",
+        source_type="incident",
+        source_ref="INC-289 · Post-Mortem #289 & Jira PAY-812",
+        source_author="Priya Nair & Marcus Chen",
+        timestamp="2024-09-22T16:40:00Z",
+        team="Identity & Auth",
+        service_ids=["payment-auth", "reconciliation-svc", "payment-api"],
+        tags=["incident", "authentication", "oauth3", "migration", "rollback", "reconciliation"],
+        permission_scope="engineering",
+        confidence=0.97,
+    ),
+    MemoryRecord(
+        id="mem-003",
+        category="world_fact",
+        title="NordicBank v3 & PacificClearing Legacy Auth Dependency Status",
+        content=(
+            "Payment Auth Service still serves two legacy acquiring integrations pinned to HMAC-SHA256: "
+            "NordicBank (v4 upgrade scheduled Q1 next year) and PacificClearing (custom mTLS + HMAC bridge). "
+            "Marcus Vance owns Payment Auth Service; Elena Rostova owns Checkout Web App token handoff."
+        ),
+        rationale="Explicit ownership & external bank constraint record.",
+        outcome="Active production constraint verified in Q4 partner audit.",
+        source_type="jira",
+        source_ref="PAY-812 · External Acquirer Compatibility Matrix",
+        source_author="Maya Lin (Engineering Lead)",
+        timestamp="2025-01-12T09:00:00Z",
+        team="Identity & Auth",
+        service_ids=["payment-auth", "checkout-web"],
+        tags=["ownership", "authentication", "nordicbank", "pacificclearing", "payment-auth"],
+        permission_scope="public_org",
+        confidence=0.96,
+    ),
+    MemoryRecord(
+        id="mem-004",
+        category="experience",
+        title="INC-311: Synchronous LedgerDB Writes Caused Checkout Timeouts (Superseded ADR-008)",
+        content=(
+            "Under ADR-008 (2023), Payment Intent API performed synchronous multi-table writes directly to Ledger Core DB "
+            "during checkout authorization. During Black Friday spike, row locks on merchant_balances caused p99 latency "
+            "to jump from 90ms to 4.8s, triggering cascading gateway retries."
+        ),
+        rationale="Synchronous coupling between checkout authorization and ledger aggregation created lock contention.",
+        outcome="ADR-008 superseded by ADR-019 (Idempotent Outbox Pattern) in Jan 2025.",
+        source_type="incident",
+        source_ref="INC-311 · Ledger Lock Contention Review",
+        source_author="Marcus Chen (Ledger & Data)",
+        timestamp="2024-11-29T21:10:00Z",
+        team="Ledger & Data",
+        service_ids=["payment-api", "ledger-db"],
+        tags=["ledger", "database", "latency", "adr-008", "outbox"],
+        permission_scope="payments_core",
+        confidence=0.95,
+        superseded_by="mem-005",
+    ),
+    MemoryRecord(
+        id="mem-005",
+        category="opinion_rationale",
+        title="ADR-019: Idempotent Transactional Outbox Pattern for Payment API -> Ledger DB",
+        content=(
+            "Replaced ADR-008. Payment Intent API now writes an immutable intent row and outbox event in a single "
+            "append-only table, decoupling merchant balance rollups into an async Ledger consumer. "
+            "DynamoDB was evaluated and rejected because reconciliation requires strict serializable SQL joins across postings."
+        ),
+        rationale="Preserves ACID double-entry invariants while eliminating hot row locks on merchant_balances.",
+        outcome="Reduced p99 authorization latency from 4.8s back to 78ms under 3x peak load.",
+        source_type="adr",
+        source_ref="ADR-019 · docs/architecture/adr-019-ledger-outbox.md",
+        source_author="Marcus Chen & Priya Nair",
+        timestamp="2025-01-20T14:30:00Z",
+        team="Ledger & Data",
+        service_ids=["payment-api", "ledger-db", "reconciliation-svc"],
+        tags=["ledger", "database", "postgresql", "dynamodb", "outbox", "adr-019"],
+        permission_scope="engineering",
+        confidence=0.97,
+        supersedes="mem-004",
+    ),
+    MemoryRecord(
+        id="mem-006",
+        category="observation",
+        title="Conflicting Telemetry Note: Analytics Stream Reads Nested Response Envelope Fields",
+        content=(
+            "In TEAMS-104 (Oct 2024), Checkout UI noted that Analytics & Telemetry only consumed `amount_cents` and `currency` "
+            "from Payment Intent API v2. However, PR-1842 (Feb 2025) quietly updated the Flink parser to also extract "
+            "`transaction_ref_id` and `settlement_window` directly from the v2 API response JSON."
+        ),
+        rationale="Cross-team PR was merged without updating the shared AsyncAPI schema registry.",
+        outcome="Any response schema refactor on Payment Intent API v2 must check Analytics Flink parser in addition to Checkout UI.",
+        source_type="github_pr",
+        source_ref="PR-1842 (vs. TEAMS-104)",
+        source_author="Elena Rostova (Checkout UI)",
+        timestamp="2025-02-14T11:20:00Z",
+        team="Checkout UI",
+        service_ids=["payment-api", "analytics-stream", "checkout-web"],
+        tags=["api", "response-format", "analytics", "conflict", "payment-api", "schema"],
+        permission_scope="engineering",
+        confidence=0.84,
+    ),
+    MemoryRecord(
+        id="mem-007",
+        category="world_fact",
+        title="Payment Intent API v2 Response Contract & Downstream Consumers",
+        content=(
+            "Payment Intent API v2 (`/v2/payments/authorize`) is owned by Core Payments (Priya Nair). "
+            "Confirmed consumers: Checkout Web App (reads `status`, `client_secret`, `next_action`), "
+            "Reconciliation Engine (indexes `transaction_ref_id` and `idempotency_key`), and "
+            "Analytics & Telemetry (inferred dependency via PR-1842 on `settlement_window`)."
+        ),
+        rationale="Core API ownership and consumer map across 3 teams.",
+        outcome="Requires cross-team approval from Checkout UI and Ledger & Data before breaking field changes.",
+        source_type="sharepoint",
+        source_ref="API-REGISTRY-V2 · Platform Service Catalog",
+        source_author="Maya Lin (Engineering Lead)",
+        timestamp="2025-03-01T08:45:00Z",
+        team="Core Payments",
+        service_ids=["payment-api", "checkout-web", "reconciliation-svc", "analytics-stream"],
+        tags=["payment-api", "response-format", "contract", "dependencies", "api"],
+        permission_scope="public_org",
+        confidence=0.96,
+    ),
+    MemoryRecord(
+        id="mem-008",
+        category="opinion_rationale",
+        title="ADR-022: Batch Settlement Worker Uses Direct PgBouncer Pooling to Ledger Core DB",
+        content=(
+            "For standard nightly settlement payouts, Core Payments selected direct PostgreSQL writes through "
+            "PgBouncer transaction pooling on Ledger Core DB (`ledger-db`). Rejected standing up a separate Kafka + "
+            "micro-batching buffer initially to keep deployment footprint minimal and retain immediate ACID guarantees."
+        ),
+        rationale="Low operational overhead for baseline ~2k writes/sec nightly settlement windows.",
+        outcome="In production for standard nightly batches; high-throughput (>10k writes/sec) bursts untested.",
+        source_type="adr",
+        source_ref="ADR-022 · docs/architecture/adr-022-batch-settlement.md",
+        source_author="Priya Nair (Core Payments)",
+        timestamp="2025-02-05T13:00:00Z",
+        team="Core Payments",
+        service_ids=["settlement-batch", "ledger-db"],
+        tags=["batch", "settlement", "pgbouncer", "postgresql", "database", "throughput"],
+        permission_scope="engineering",
+        confidence=0.93,
+    ),
+    MemoryRecord(
+        id="mem-009",
+        category="experience",
+        title="RESTRICTED · SEC-09: HSM Hardware Key Custody & FIPS-140-3 Exemption Controls",
+        content=(
+            "Payment Auth Service uses dual-custody Luna HSM slots (Partition ID HSM-EU-04) for signing NordicBank "
+            "settlement payloads. Automated cloud KMS rotation is prohibited under the 2025 PCI-DSS compensating control "
+            "exemption signed by CISO until HSM firmware 7.9 is certified."
+        ),
+        rationale="Strict cryptographic compliance boundary; visible only to Security Architecture clearance.",
+        outcome="Any automated key-rotation PR touching HSM-EU-04 must be blocked without Security Architect approval.",
+        source_type="sharepoint",
+        source_ref="SEC-09 · Restricted Security Vault",
+        source_author="Marcus Vance (Security Architect)",
+        timestamp="2025-03-10T17:05:00Z",
+        team="Identity & Auth",
+        service_ids=["payment-auth"],
+        tags=["security", "hsm", "pci-dss", "authentication", "restricted", "keys"],
+        permission_scope="security_restricted",
+        confidence=0.99,
+    ),
+    MemoryRecord(
+        id="mem-010",
+        category="observation",
+        title="Pattern: Schema Changes Without Version Suffix Break Analytics Parsing First",
+        content=(
+            "Across the last 4 API payload updates, unversioned field renames in Core Payments broke downstream "
+            "Flink/ClickHouse ingestion pipelines 100% of the time because Analytics relies on schema-on-read JSON paths "
+            "rather than compiled protobuf contracts."
+        ),
+        rationale="Recurring cross-team failure pattern observed from PR and incident logs.",
+        outcome="Recommend additive-only JSON fields or `/v3/` route versioning for Payment Intent API.",
+        source_type="teams_chat",
+        source_ref="TEAMS-305 · #eng-architecture-weekly",
+        source_author="Maya Lin (Engineering Lead)",
+        timestamp="2025-03-14T15:30:00Z",
+        team="Cloud Platform",
+        service_ids=["payment-api", "analytics-stream", "checkout-web"],
+        tags=["pattern", "schema", "api", "analytics", "breaking-change"],
+        permission_scope="engineering",
+        confidence=0.91,
+    ),
+]
