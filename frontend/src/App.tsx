@@ -1,7 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
-  BrainCircuit,
   CheckCircle2,
   Command,
   Database,
@@ -17,10 +16,12 @@ import {
   Sparkles,
   Sun,
   UserCheck,
+  X,
 } from 'lucide-react';
 import { api } from './api';
 import { AskWorkbench } from './components/AskWorkbench';
 import { Background3D } from './components/Background3D';
+import { ByotoneHero } from './components/ByotoneHero';
 import { CommandPalette, type CommandTabKey } from './components/CommandPalette';
 import { DependencyGraphView } from './components/DependencyGraphView';
 import { LearningLabView } from './components/LearningLabView';
@@ -78,8 +79,11 @@ export function App() {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
+
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
 
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem('crossmind_theme');
@@ -87,7 +91,7 @@ export function App() {
   });
   const [variant, setVariant] = useState<ColorVariant>(() => {
     const saved = localStorage.getItem('crossmind_variant') as ColorVariant | null;
-    return saved && saved in COLOR_VARIANTS ? saved : 'cyber';
+    return saved && saved in COLOR_VARIANTS ? saved : 'mint';
   });
 
   useEffect(() => {
@@ -107,6 +111,14 @@ export function App() {
     }, 2800);
   }, []);
 
+  const jumpToWorkspace = useCallback((tab?: TabKey) => {
+    if (tab) setActiveTab(tab);
+    setMenuOpen(false);
+    setTimeout(() => {
+      workspaceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 40);
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -114,6 +126,7 @@ export function App() {
         setCmdOpen((v) => !v);
       } else if (e.key === 'Escape') {
         setCmdOpen(false);
+        setMenuOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -321,7 +334,7 @@ export function App() {
       key: 'graph',
       chapter: 'B',
       label: 'Change Impact Map',
-      hint: 'See what might break',
+      hint: 'See what might break in 3D',
       icon: <Network className="h-3.5 w-3.5" />,
       badge: '3D',
     },
@@ -357,144 +370,280 @@ export function App() {
     },
   ];
 
+  const activeChapter = navTabs.find((t) => t.key === activeTab)?.chapter || 'A';
+
   return (
     <div className="app-shell min-h-screen">
       <Background3D theme={theme} variant={variant} />
-      <div className="relative z-10">
-      {/* Floating Toast */}
-      {toast && (
-        <div className="glass-panel fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-main shadow-2xl">
-          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-          <span>{toast}</span>
-        </div>
-      )}
 
-      {/* Sticky Top Command Bar */}
-      <header className="app-header sticky top-0 z-30 border-b backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-          {/* Brand */}
-          <div className="flex items-center gap-3.5">
-            <div className="accent-gradient-bg force-white flex h-10 w-10 items-center justify-center rounded-xl shadow-lg">
-              <BrainCircuit className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="font-display text-base font-bold tracking-tight text-white">
+      <div className="relative z-10">
+        {/* Floating Toast */}
+        {toast && (
+          <div className="glass-panel fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-main shadow-2xl">
+            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            <span>{toast}</span>
+          </div>
+        )}
+
+        {/* Byotone-Inspired Minimalist Top Bar */}
+        <header className="app-header sticky top-0 z-30 border-b backdrop-blur-xl">
+          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:px-8">
+            {/* Brand: Dual-Wave Orbital Mark + Wordmark */}
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              className="flex items-center gap-3 text-left transition hover:opacity-85"
+            >
+              <svg viewBox="0 0 44 26" className="h-6 w-10 text-main" fill="none" stroke="currentColor" strokeWidth="1.9">
+                <circle cx="15" cy="13" r="10" />
+                <circle cx="29" cy="13" r="10" />
+                <path d="M5 13c4-4 8-4 12 0s8 4 12 0 7-4 10 0" strokeLinecap="round" />
+              </svg>
+              <div>
+                <div className="font-display text-sm font-bold tracking-[0.14em] text-main uppercase">
                   CROSSMIND
-                </h1>
-                <span className="font-mono text-[10px] uppercase tracking-widest text-muted">
-                  // VelocePay
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-emerald-300">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Hindsight · Active
-                </span>
+                </div>
+                <div className="hidden font-mono text-[9.5px] uppercase tracking-widest text-muted sm:block">
+                  Hindsight · Memory Agent
+                </div>
               </div>
-              <p className="font-mono text-[11px] tracking-tight text-slate-400">
-                Organizational Memory &amp; Dependency Intelligence · {COLOR_VARIANTS[variant].code}
-              </p>
+            </button>
+
+            {/* Right Studio Controls: 4 Color Swatches + Light/Dark + Role + MENU [A] */}
+            <div className="flex items-center gap-2">
+              {/* 4 Color Variant Swatches */}
+              <div
+                className="surface-solid hidden items-center gap-1.5 rounded-full px-2.5 py-1.5 sm:flex"
+                title="Choose Color Variant"
+              >
+                <Palette className="h-3.5 w-3.5 text-muted" />
+                {(Object.keys(COLOR_VARIANTS) as ColorVariant[]).map((key) => {
+                  const cfg = COLOR_VARIANTS[key];
+                  const active = variant === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        setVariant(key);
+                        showToast(`Palette switched to ${cfg.name}`);
+                      }}
+                      title={`${cfg.name} (${cfg.tagline})`}
+                      className={`h-4 w-4 rounded-full transition-transform ${
+                        active ? 'scale-110 ring-2 ring-white/60' : 'opacity-70 hover:opacity-100'
+                      }`}
+                      style={{
+                        background: `linear-gradient(135deg, ${cfg.swatchA}, ${cfg.swatchB})`,
+                      }}
+                    />
+                  );
+                })}
+              </div>
+
+              {/* Light / Dark Toggle */}
+              <button
+                type="button"
+                onClick={() => {
+                  const next: ThemeMode = theme === 'dark' ? 'light' : 'dark';
+                  setTheme(next);
+                  showToast(`Switched to ${next === 'light' ? 'Light Ivory' : 'Dark Charcoal'} theme`);
+                }}
+                className="surface-solid inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-main transition hover:border-white/30"
+                title="Toggle Light / Dark Theme"
+              >
+                {theme === 'dark' ? (
+                  <>
+                    <Sun className="h-3.5 w-3.5 text-amber-300" />
+                    <span className="hidden md:inline">Light</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="h-3.5 w-3.5 text-indigo-600" />
+                    <span className="hidden md:inline">Dark</span>
+                  </>
+                )}
+              </button>
+
+              {/* Active Role Selector */}
+              <div
+                className="surface-solid hidden items-center gap-1.5 rounded-full px-3 py-1.5 lg:flex"
+                title="Switch role to test access control"
+              >
+                <UserCheck className="h-3.5 w-3.5" style={{ color: 'var(--accent-hero)' }} />
+                <select
+                  value={roleId}
+                  onChange={(e) => handleRoleChange(e.target.value)}
+                  className="max-w-[160px] cursor-pointer truncate bg-transparent font-mono text-[11px] font-semibold text-main outline-none"
+                >
+                  {roles.map((r) => (
+                    <option key={r.id} value={r.id} className="bg-[#0c0d0f] text-slate-100">
+                      {r.name} · {r.team}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Byotone MENU + Circular Chapter Badge */}
+              <button
+                type="button"
+                onClick={() => setMenuOpen((v) => !v)}
+                className="inline-flex items-center gap-2.5 rounded-full pl-2 pr-1 py-1 font-mono text-xs font-bold uppercase tracking-widest text-main transition hover:opacity-85"
+              >
+                <span>MENU</span>
+                <span
+                  className="flex h-8 w-8 items-center justify-center rounded-full border font-mono text-xs font-bold"
+                  style={{
+                    borderColor: 'var(--accent-hero)',
+                    color: 'var(--accent-hero)',
+                  }}
+                >
+                  {activeChapter}
+                </span>
+              </button>
             </div>
           </div>
+        </header>
 
-          {/* Right Controls: Color Variants + Light/Dark Toggle + Quick Command + Role Switcher + Settings */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {/* Extraordinary 4-Palette Swatch Picker */}
+        {/* Byotone-Style Full Chapter MENU Overlay */}
+        {menuOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-start justify-end bg-black/70 p-4 pt-20 backdrop-blur-md"
+            onClick={() => setMenuOpen(false)}
+          >
             <div
-              className="surface-solid flex items-center gap-1.5 rounded-xl px-2.5 py-1.5"
-              title="Choose Color Variant"
+              className="glass-panel w-full max-w-md rounded-2xl p-6 space-y-5"
+              onClick={(e) => e.stopPropagation()}
             >
-              <Palette className="h-3.5 w-3.5 text-slate-400" />
-              {(Object.keys(COLOR_VARIANTS) as ColorVariant[]).map((key) => {
-                const cfg = COLOR_VARIANTS[key];
-                const active = variant === key;
-                return (
+              <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                <span className="font-mono text-xs uppercase tracking-widest text-muted">
+                  Chapter Index // Navigation
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen(false)}
+                  className="rounded-lg p-1 text-muted hover:text-main"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                {navTabs.map((tab) => (
                   <button
-                    key={key}
+                    key={tab.key}
+                    type="button"
+                    onClick={() => jumpToWorkspace(tab.key)}
+                    className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left transition ${
+                      activeTab === tab.key
+                        ? 'accent-badge font-semibold'
+                        : 'surface-pill text-main hover:border-white/25'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono text-xs font-bold">[{tab.chapter}]</span>
+                      <div>
+                        <div className="text-sm font-semibold">{tab.label}</div>
+                        <div className="text-[11px] text-muted">{tab.hint}</div>
+                      </div>
+                    </div>
+                    {tab.badge && (
+                      <span className="font-mono text-[10px] uppercase tracking-wider">{tab.badge}</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              {/* Mobile-friendly Role + Color + Quick Actions inside Menu */}
+              <div className="space-y-3 border-t border-white/10 pt-4">
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-muted">
+                    Viewing Role
+                  </label>
+                  <select
+                    value={roleId}
+                    onChange={(e) => handleRoleChange(e.target.value)}
+                    className="surface-inset mt-1.5 w-full rounded-xl px-3 py-2 text-xs font-semibold text-main outline-none"
+                  >
+                    {roles.map((r) => (
+                      <option key={r.id} value={r.id} className="bg-[#0c0d0f] text-slate-100">
+                        {r.name} ({r.title})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-mono text-[10px] uppercase tracking-wider text-muted">
+                    Color Variant
+                  </label>
+                  <div className="mt-1.5 grid grid-cols-2 gap-2">
+                    {(Object.keys(COLOR_VARIANTS) as ColorVariant[]).map((key) => {
+                      const cfg = COLOR_VARIANTS[key];
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => {
+                            setVariant(key);
+                            showToast(`Palette switched to ${cfg.name}`);
+                          }}
+                          className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium ${
+                            variant === key ? 'accent-badge' : 'surface-inset text-main'
+                          }`}
+                        >
+                          <span
+                            className="h-3.5 w-3.5 rounded-full"
+                            style={{ background: `linear-gradient(135deg, ${cfg.swatchA}, ${cfg.swatchB})` }}
+                          />
+                          <span className="truncate">{cfg.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
                     type="button"
                     onClick={() => {
-                      setVariant(key);
-                      showToast(`Palette switched to ${cfg.name}`);
+                      setMenuOpen(false);
+                      setCmdOpen(true);
                     }}
-                    title={`${cfg.name} (${cfg.tagline})`}
-                    className={`relative h-4 w-4 rounded-full transition-transform ${
-                      active ? 'scale-110 ring-2 ring-offset-2 ring-offset-transparent ring-cyan-400' : 'opacity-75 hover:opacity-100 hover:scale-105'
-                    }`}
-                    style={{
-                      background: `linear-gradient(135deg, ${cfg.swatchA}, ${cfg.swatchB})`,
+                    className="surface-inset flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 font-mono text-xs text-main"
+                  >
+                    <Command className="h-3.5 w-3.5" /> Quick Jump (Ctrl+K)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setSettingsOpen(true);
                     }}
-                  />
-                );
-              })}
+                    className="surface-inset flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 font-mono text-xs text-main"
+                  >
+                    <Settings className="h-3.5 w-3.5" /> Cloud AI
+                  </button>
+                </div>
+              </div>
             </div>
-
-            {/* Light / Dark Theme Toggle */}
-            <button
-              type="button"
-              onClick={() => {
-                const next: ThemeMode = theme === 'dark' ? 'light' : 'dark';
-                setTheme(next);
-                showToast(`Switched to ${next === 'light' ? 'Light Pearl' : 'Dark Obsidian'} theme`);
-              }}
-              className="surface-solid inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-cyan-400/50"
-              title="Toggle Light / Dark Theme"
-            >
-              {theme === 'dark' ? (
-                <>
-                  <Sun className="h-3.5 w-3.5 text-amber-400" />
-                  <span className="hidden sm:inline">Light</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="h-3.5 w-3.5 text-indigo-500" />
-                  <span className="hidden sm:inline">Dark</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCmdOpen(true)}
-              className="surface-solid inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs text-slate-300 transition hover:border-cyan-400/50 hover:text-white"
-              title="Open Quick Command Bar (Ctrl+K)"
-            >
-              <Command className="h-3.5 w-3.5 text-cyan-400" />
-              <kbd className="rounded border border-white/15 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-                Ctrl+K
-              </kbd>
-            </button>
-
-            <div
-              className="surface-solid flex items-center gap-1.5 rounded-xl px-2.5 py-2"
-              title="Switch team member role to see how private notes are protected"
-            >
-              <UserCheck className="h-4 w-4 shrink-0 text-cyan-400" />
-              <select
-                value={roleId}
-                onChange={(e) => handleRoleChange(e.target.value)}
-                className="max-w-[205px] cursor-pointer truncate bg-transparent text-xs font-semibold text-white outline-none"
-              >
-                {roles.map((r) => (
-                  <option key={r.id} value={r.id} className="bg-[#0C101A] text-slate-100">
-                    {r.name} · {r.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <button
-              onClick={() => setSettingsOpen(true)}
-              className="surface-solid inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-cyan-400/50 hover:text-white"
-            >
-              <Settings className="h-3.5 w-3.5 text-slate-400" />
-              <span className="hidden sm:inline">Cloud AI</span>
-            </button>
           </div>
-        </div>
+        )}
 
-        {/* Navigation Rail */}
-        <div className="app-subnav border-t">
-          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 sm:px-6">
-            <nav className="flex flex-wrap items-center gap-1.5 py-2">
+        {/* BYOTONE-INSPIRED HERO EXPERIENCE */}
+        <ByotoneHero
+          variant={variant}
+          memoryCount={metrics?.total_memories || memories.length || 10}
+          servicesCount={metrics?.services_count || services.length || 8}
+          edgesCount={metrics?.edges_count || edges.length || 10}
+          onPrimaryAction={() => jumpToWorkspace('ask')}
+          onSecondaryAction={() => jumpToWorkspace('graph')}
+          onScrollToWorkspace={() => jumpToWorkspace()}
+        />
+
+        {/* INTERACTIVE WORKSPACE STUDIO */}
+        <div ref={workspaceRef} className="app-subnav border-t">
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 sm:px-8">
+            <nav className="flex flex-wrap items-center gap-1.5 py-2.5">
               {navTabs.map((tab) => {
                 const active = activeTab === tab.key;
                 return (
@@ -502,25 +651,17 @@ export function App() {
                     key={tab.key}
                     onClick={() => setActiveTab(tab.key)}
                     title={tab.hint}
-                    className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition ${
+                    className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium transition ${
                       active
-                        ? 'bg-white/[0.1] text-white shadow-inner ring-1 ring-white/20'
-                        : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
+                        ? 'accent-primary-pill font-bold'
+                        : 'surface-pill text-main hover:border-white/25'
                     }`}
                   >
-                    <span className={`font-mono text-[10px] ${active ? 'text-cyan-400' : 'text-slate-500'}`}>
-                      [{tab.chapter}]
-                    </span>
-                    <span className={active ? 'text-cyan-400' : 'text-slate-500'}>{tab.icon}</span>
+                    <span className="font-mono text-[10px]">[{tab.chapter}]</span>
+                    {tab.icon}
                     <span>{tab.label}</span>
                     {tab.badge && (
-                      <span
-                        className={`rounded-full px-1.5 py-0.5 font-mono text-[9.5px] font-semibold ${
-                          active
-                            ? 'accent-badge'
-                            : 'bg-white/[0.07] text-slate-400'
-                        }`}
-                      >
+                      <span className="rounded-full bg-black/20 px-1.5 py-0.5 font-mono text-[9.5px]">
                         {tab.badge}
                       </span>
                     )}
@@ -529,182 +670,198 @@ export function App() {
               })}
             </nav>
 
-            <div className="hidden items-center gap-3 text-xs text-slate-400 xl:flex">
+            <div className="hidden items-center gap-3 font-mono text-[11px] text-muted xl:flex">
               <span className="flex items-center gap-1.5">
                 <Shield className="h-3.5 w-3.5 text-emerald-400" />
-                Access: {currentRole.team}
+                {currentRole.team}
               </span>
-              {metrics?.newly_learned_count ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/35 bg-cyan-500/12 px-2.5 py-0.5 text-xs font-semibold text-cyan-200">
-                  <Sparkles className="h-3 w-3" /> {metrics.newly_learned_count} learned today
-                </span>
-              ) : null}
+              <button
+                type="button"
+                onClick={() => setCmdOpen(true)}
+                className="surface-pill inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] text-main"
+              >
+                <Command className="h-3 w-3" /> Ctrl+K
+              </button>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                className="surface-pill inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] text-main"
+              >
+                <Settings className="h-3 w-3" /> Cloud AI
+              </button>
             </div>
           </div>
         </div>
-      </header>
 
-      {/* Main Content */}
-      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 space-y-6">
-        {bannerError && (
-          <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
-            Connection notice: {bannerError}. Ensure the backend server is running on port 8000.
-          </div>
-        )}
+        {/* Main Workspace Content */}
+        <main className="mx-auto max-w-[1440px] px-4 py-7 sm:px-8 space-y-6">
+          {bannerError && (
+            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+              Connection notice: {bannerError}. Ensure the backend server is running on port 8000.
+            </div>
+          )}
 
-        {/* Compact Executive Live Pulse Bar */}
-        {metrics && (
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <button
-              type="button"
-              onClick={() => setActiveTab('memories')}
-              className="glass-panel flex items-center justify-between rounded-xl px-4 py-3 text-left transition hover:border-cyan-400/40"
-            >
-              <div>
-                <div className="text-[11px] font-medium text-slate-400">Saved Team Notes</div>
-                <div className="mt-0.5 font-display text-lg font-extrabold text-white">
-                  {metrics.total_memories} Memories
+          {/* Compact Executive Live Pulse Bar */}
+          {metrics && (
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <button
+                type="button"
+                onClick={() => setActiveTab('memories')}
+                className="glass-panel flex items-center justify-between rounded-xl px-4 py-3 text-left transition hover:border-white/25"
+              >
+                <div>
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                    Saved Team Notes
+                  </div>
+                  <div className="mt-0.5 font-display text-lg font-bold text-main">
+                    {metrics.total_memories} Memories
+                  </div>
                 </div>
-              </div>
-              <Database className="h-5 w-5 text-cyan-400/80" />
-            </button>
+                <Database className="h-5 w-5" style={{ color: 'var(--accent-hero)' }} />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab('graph')}
-              className="glass-panel flex items-center justify-between rounded-xl px-4 py-3 text-left transition hover:border-indigo-400/40"
-            >
-              <div>
-                <div className="text-[11px] font-medium text-slate-400">Mapped System Links</div>
-                <div className="mt-0.5 font-display text-lg font-extrabold text-white">
-                  {metrics.services_count} Apps · {metrics.edges_count} Links
+              <button
+                type="button"
+                onClick={() => setActiveTab('graph')}
+                className="glass-panel flex items-center justify-between rounded-xl px-4 py-3 text-left transition hover:border-white/25"
+              >
+                <div>
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                    Mapped System Links
+                  </div>
+                  <div className="mt-0.5 font-display text-lg font-bold text-main">
+                    {metrics.services_count} Apps · {metrics.edges_count} Links
+                  </div>
                 </div>
-              </div>
-              <Layers className="h-5 w-5 text-indigo-400/80" />
-            </button>
+                <Layers className="h-5 w-5" style={{ color: 'var(--accent-hero)' }} />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab('pr_gate')}
-              className="glass-panel flex items-center justify-between rounded-xl px-4 py-3 text-left transition hover:border-emerald-400/40"
-            >
-              <div>
-                <div className="text-[11px] font-medium text-slate-400">PR Safety Gate</div>
-                <div className="mt-0.5 font-display text-lg font-extrabold text-emerald-300">
-                  {prReview ? `${prReview.risk_score}/100 Last Scan` : 'Ready'}
+              <button
+                type="button"
+                onClick={() => setActiveTab('pr_gate')}
+                className="glass-panel flex items-center justify-between rounded-xl px-4 py-3 text-left transition hover:border-white/25"
+              >
+                <div>
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                    PR Safety Gate
+                  </div>
+                  <div className="mt-0.5 font-display text-lg font-bold text-emerald-300">
+                    {prReview ? `${prReview.risk_score}/100 Last Scan` : 'Ready'}
+                  </div>
                 </div>
-              </div>
-              <GitPullRequest className="h-5 w-5 text-emerald-400/80" />
-            </button>
+                <GitPullRequest className="h-5 w-5 text-emerald-400" />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab('learning')}
-              className="glass-panel flex items-center justify-between rounded-xl px-4 py-3 text-left transition hover:border-cyan-400/40"
-            >
-              <div>
-                <div className="text-[11px] font-medium text-slate-400">New Lessons Learned</div>
-                <div className="mt-0.5 font-display text-lg font-extrabold text-cyan-300">
-                  {metrics.newly_learned_count} Live Updates
+              <button
+                type="button"
+                onClick={() => setActiveTab('learning')}
+                className="glass-panel flex items-center justify-between rounded-xl px-4 py-3 text-left transition hover:border-white/25"
+              >
+                <div>
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                    New Lessons Learned
+                  </div>
+                  <div className="mt-0.5 font-display text-lg font-bold" style={{ color: 'var(--accent-hero)' }}>
+                    {metrics.newly_learned_count} Live Updates
+                  </div>
                 </div>
-              </div>
-              <Sparkles className="h-5 w-5 text-cyan-300/80" />
-            </button>
-          </div>
-        )}
+                <Sparkles className="h-5 w-5" style={{ color: 'var(--accent-hero)' }} />
+              </button>
+            </div>
+          )}
 
-        {activeTab === 'ask' && (
-          <AskWorkbench
-            currentRole={currentRole}
-            onAsk={handleAsk}
-            lastResponse={lastAsk}
-            loading={askLoading}
-            theme={theme}
-            variant={variant}
-            memoryCount={metrics?.total_memories || memories.length || 10}
-            newlyLearnedCount={metrics?.newly_learned_count || 0}
-            onJumpToGraph={(serviceId) => {
-              if (serviceId) setSelectedServiceId(serviceId);
-              setActiveTab('graph');
-            }}
-          />
-        )}
+          {activeTab === 'ask' && (
+            <AskWorkbench
+              currentRole={currentRole}
+              onAsk={handleAsk}
+              lastResponse={lastAsk}
+              loading={askLoading}
+              theme={theme}
+              variant={variant}
+              memoryCount={metrics?.total_memories || memories.length || 10}
+              newlyLearnedCount={metrics?.newly_learned_count || 0}
+              onJumpToGraph={(serviceId) => {
+                if (serviceId) setSelectedServiceId(serviceId);
+                setActiveTab('graph');
+              }}
+            />
+          )}
 
-        {activeTab === 'graph' && (
-          <DependencyGraphView
-            services={services}
-            edges={edges}
-            selectedServiceId={selectedServiceId}
-            onSelectService={setSelectedServiceId}
-            onAnalyzeImpact={handleAnalyzeImpact}
-            impactResult={impactResult}
-            loading={impactLoading}
-            theme={theme}
-          />
-        )}
+          {activeTab === 'graph' && (
+            <DependencyGraphView
+              services={services}
+              edges={edges}
+              selectedServiceId={selectedServiceId}
+              onSelectService={setSelectedServiceId}
+              onAnalyzeImpact={handleAnalyzeImpact}
+              impactResult={impactResult}
+              loading={impactLoading}
+              theme={theme}
+            />
+          )}
 
-        {activeTab === 'pr_gate' && (
-          <PRSafetyGateView
-            onReviewPR={handleReviewPR}
-            reviewResult={prReview}
-            loading={prLoading}
-            onNotify={showToast}
-          />
-        )}
+          {activeTab === 'pr_gate' && (
+            <PRSafetyGateView
+              onReviewPR={handleReviewPR}
+              reviewResult={prReview}
+              loading={prLoading}
+              onNotify={showToast}
+            />
+          )}
 
-        {activeTab === 'learning' && (
-          <LearningLabView
-            onAskQuery={(q) => handleAsk(q)}
-            onConfirmIncident={handleConfirmIncident}
-            onResetDemo={handleResetDemo}
-          />
-        )}
+          {activeTab === 'learning' && (
+            <LearningLabView
+              onAskQuery={(q) => handleAsk(q)}
+              onConfirmIncident={handleConfirmIncident}
+              onResetDemo={handleResetDemo}
+            />
+          )}
 
-        {activeTab === 'memories' && (
-          <MemoryBankView
-            memories={memories}
-            timeline={timeline}
-            onboardingBrief={onboardingBrief}
-            redactedNotice={redactedNotice}
-            services={services}
-            onIngest={handleIngest}
-          />
-        )}
+          {activeTab === 'memories' && (
+            <MemoryBankView
+              memories={memories}
+              timeline={timeline}
+              onboardingBrief={onboardingBrief}
+              redactedNotice={redactedNotice}
+              services={services}
+              onIngest={handleIngest}
+            />
+          )}
 
-        {activeTab === 'telemetry' && (
-          <ObservabilityView metrics={metrics} telemetry={telemetry} />
-        )}
-      </main>
+          {activeTab === 'telemetry' && (
+            <ObservabilityView metrics={metrics} telemetry={telemetry} />
+          )}
+        </main>
 
-      <CommandPalette
-        open={cmdOpen}
-        onClose={() => setCmdOpen(false)}
-        roles={roles}
-        services={services}
-        onNavigateTab={(tab) => setActiveTab(tab)}
-        onSelectRole={(id) => void handleRoleChange(id)}
-        onRunQuestion={(q) => {
-          setActiveTab('ask');
-          void handleAsk(q);
-        }}
-        onInspectService={(sid) => {
-          setSelectedServiceId(sid);
-          setActiveTab('graph');
-        }}
-      />
+        <CommandPalette
+          open={cmdOpen}
+          onClose={() => setCmdOpen(false)}
+          roles={roles}
+          services={services}
+          onNavigateTab={(tab) => jumpToWorkspace(tab)}
+          onSelectRole={(id) => void handleRoleChange(id)}
+          onRunQuestion={(q) => {
+            jumpToWorkspace('ask');
+            void handleAsk(q);
+          }}
+          onInspectService={(sid) => {
+            setSelectedServiceId(sid);
+            jumpToWorkspace('graph');
+          }}
+        />
 
-      <SettingsModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        config={config}
-        onSaveConfig={async (payload) => {
-          const updated = await api.updateConfig(payload);
-          setConfig(updated);
-          showToast('Cloud integration settings updated');
-          await refreshMetadata(roleId);
-        }}
-        onResetDemo={handleResetDemo}
-      />
+        <SettingsModal
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          config={config}
+          onSaveConfig={async (payload) => {
+            const updated = await api.updateConfig(payload);
+            setConfig(updated);
+            showToast('Cloud integration settings updated');
+            await refreshMetadata(roleId);
+          }}
+          onResetDemo={handleResetDemo}
+        />
       </div>
     </div>
   );

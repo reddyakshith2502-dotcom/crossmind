@@ -56,6 +56,7 @@ export const HindsightCore3D: React.FC<HindsightCore3DProps> = ({
 
     const palette = COLOR_VARIANTS[variant];
     const isLight = theme === 'light';
+    const primary = isLight ? palette.lightPrimaryHex : palette.primaryHex;
 
     const render = () => {
       tick += 0.025;
@@ -86,7 +87,7 @@ export const HindsightCore3D: React.FC<HindsightCore3DProps> = ({
 
       // Ambient 3D radial aura
       const aura = ctx.createRadialGradient(cx, cy, 4, cx, cy, radius * 1.65);
-      aura.addColorStop(0, palette.primaryHex + (isLight ? '33' : '44'));
+      aura.addColorStop(0, primary + (isLight ? '33' : '44'));
       aura.addColorStop(0.55, palette.secondaryHex + (isLight ? '18' : '22'));
       aura.addColorStop(1, 'transparent');
       ctx.fillStyle = aura;
@@ -117,7 +118,7 @@ export const HindsightCore3D: React.FC<HindsightCore3DProps> = ({
 
       // Draw 3 tilted 3D orbital rings representing Hindsight memory layers
       const ringConfigs = [
-        { tiltX: 0.9, tiltY: 0.2, color: palette.primaryHex, speed: 0.7, scale: 1.38 },
+        { tiltX: 0.9, tiltY: 0.2, color: primary, speed: 0.7, scale: 1.38 },
         { tiltX: -0.65, tiltY: 0.8, color: palette.secondaryHex, speed: -0.55, scale: 1.24 },
         { tiltX: 0.3, tiltY: -0.95, color: palette.tertiaryHex, speed: 0.45, scale: 1.48 },
       ];
@@ -171,7 +172,7 @@ export const HindsightCore3D: React.FC<HindsightCore3DProps> = ({
         ctx.lineTo(b.x, b.y);
         ctx.strokeStyle =
           z < 0
-            ? palette.primaryHex + Math.round(depthNorm * 235).toString(16).padStart(2, '0')
+            ? primary + Math.round(depthNorm * 235).toString(16).padStart(2, '0')
             : palette.secondaryHex + Math.round(depthNorm * 170).toString(16).padStart(2, '0');
         ctx.lineWidth = z < 0 ? 1.7 : 1.0;
         ctx.stroke();
@@ -183,7 +184,7 @@ export const HindsightCore3D: React.FC<HindsightCore3DProps> = ({
         .sort((p1, p2) => p2.z - p1.z)
         .forEach((p, idx) => {
           const front = p.z < 0;
-          ctx.fillStyle = front ? palette.primaryHex : palette.secondaryHex;
+          ctx.fillStyle = front ? primary : palette.secondaryHex;
           ctx.beginPath();
           ctx.arc(p.x, p.y, (front ? 3.8 : 2.3) * p.factor, 0, Math.PI * 2);
           ctx.fill();

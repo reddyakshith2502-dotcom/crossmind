@@ -6,42 +6,27 @@ interface Background3DProps {
   variant: ColorVariant;
 }
 
-interface CloudParticle {
-  angle: number;
-  radius: number;
-  yOffset: number;
-  z: number;
-  speed: number;
+interface ShellParticle {
+  theta: number;
+  phi: number;
+  radialJitter: number;
   size: number;
   alpha: number;
-  colorIdx: 0 | 1 | 2;
+  speed: number;
+  tinted: boolean;
+}
+
+interface DustDot {
+  x: number;
+  y: number;
+  size: number;
+  alpha: number;
   phase: number;
 }
 
-interface WirePoly {
-  nx: number;
-  ny: number;
-  z: number;
-  rx: number;
-  ry: number;
-  vrx: number;
-  vry: number;
-  size: number;
-  colorIdx: 0 | 1 | 2;
-}
-
-const OCTA_VERTS: [number, number, number][] = [
-  [0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1],
-];
-const OCTA_EDGES: [number, number][] = [
-  [0, 2], [0, 3], [0, 4], [0, 5],
-  [1, 2], [1, 3], [1, 4], [1, 5],
-  [2, 4], [4, 3], [3, 5], [5, 2],
-];
-
 /**
- * Byotone-inspired 3D atmospheric particle cloud, subtle volumetric mist,
- * and floating spatial geometry with smooth mouse-parallax depth.
+ * Byotone-style 3D stippled particle torus/sphere halo + organic speckle dust
+ * with smooth 3D rotation and gentle mouse parallax.
  */
 export const Background3D: React.FC<Background3DProps> = ({ theme, variant }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -63,51 +48,45 @@ export const Background3D: React.FC<Background3DProps> = ({ theme, variant }) =>
     if (!ctx) return;
 
     const palette = COLOR_VARIANTS[variant];
-    const colors = [palette.primaryHex, palette.secondaryHex, palette.tertiaryHex];
     const isLight = theme === 'light';
+    const accent = isLight ? palette.lightPrimaryHex : palette.primaryHex;
+    const cream = isLight ? '#1e293b' : '#ebe7dc';
 
-    // Organic 3D particle cloud (Byotone-style slow breathing vortex)
-    const particles: CloudParticle[] = Array.from({ length: 160 }, (_, i) => ({
-      angle: (i / 160) * Math.PI * 2 + (i % 7) * 0.4,
-      radius: 0.14 + ((i * 67) % 100) / 112,
-      yOffset: (((i * 131) % 100) / 100 - 0.5) * 1.15,
-      z: 0.25 + ((i * 89) % 100) / 95,
-      speed: (0.00055 + (i % 5) * 0.00018) * (i % 2 === 0 ? 1 : -0.7),
-      size: 0.9 + (i % 4) * 0.65,
-      alpha: 0.18 + ((i * 43) % 100) / 220,
-      colorIdx: (i % 3) as 0 | 1 | 2,
-      phase: i * 0.37,
-    }));
+    // Dense 3D hollow spherical-torus shell (~1,150 fine stippled particles)
+    const shell: ShellParticle[] = Array.from({ length: 1150 }, (_, i) => {
+      // Pseudo-random deterministic distribution concentrated near equatorial ring
+      const u = ((i * 7919) % 1000) / 1000;
+      const v = ((i * 6271) % 1000) / 1000;
+      const w = ((i * 3571) % 1000) / 1000;
+      const theta = u * Math.PI * 2;
+      // Bias phi gently so the ring halo has the signature luminous rim + dark center
+      const phi = (v - 0.5) * Math.PI * 0.92;
+      const radialJitter = 0.72 + Math.pow(w, 0.55) * 0.42;
+      return {
+        theta,
+        phi,
+        radialJitter,
+        size: 0.7 + ((i * 19) % 10) * 0.14,
+        alpha: 0.22 + ((i * 31) % 100) / 155,
+        speed: 0.0007 + ((i % 7) - 3) * 0.00012,
+        tinted: i % 11 === 0,
+      };
+    });
 
-    // Subtle floating 3D geometric anchors
-    const polys: WirePoly[] = Array.from({ length: 6 }, (_, i) => ({
-      nx: ((i * 37 + 15) % 90) / 100 - 0.45,
-      ny: ((i * 53 + 20) % 80) / 100 - 0.4,
-      z: 0.45 + (i % 3) * 0.28,
-      rx: i * 0.7,
-      ry: i * 1.1,
-      vrx: 0.0022 + (i % 3) * 0.0008,
-      vry: 0.0028 + (i % 2) * 0.001,
-      size: 26 + (i % 3) * 12,
-      colorIdx: (i % 3) as 0 | 1 | 2,
+    // Sparse ambient background grain particles
+    const dust: DustDot[] = Array.from({ length: 240 }, (_, i) => ({
+      x: ((i * 4999) % 1000) / 1000,
+      y: ((i * 2347) % 1000) / 1000,
+      size: 0.55 + (i % 3) * 0.35,
+      alpha: 0.08 + (i % 5) * 0.045,
+      phase: i * 0.21,
     }));
 
     let rafId = 0;
     let time = 0;
 
-    const projectLocal = (v: [number, number, number], rx: number, ry: number, s: number) => {
-      const cosY = Math.cos(ry);
-      const sinY = Math.sin(ry);
-      const x1 = v[0] * cosY - v[2] * sinY;
-      const z1 = v[0] * sinY + v[2] * cosY;
-      const cosX = Math.cos(rx);
-      const sinX = Math.sin(rx);
-      const y2 = v[1] * cosX - z1 * sinX;
-      return [x1 * s, y2 * s];
-    };
-
     const draw = () => {
-      time += 0.009;
+      time += 0.008;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = window.innerWidth;
       const h = window.innerHeight;
@@ -117,103 +96,70 @@ export const Background3D: React.FC<Background3DProps> = ({ theme, variant }) =>
       }
 
       const m = mouseRef.current;
-      m.cx += (m.tx - m.cx) * 0.035;
-      m.cy += (m.ty - m.cy) * 0.035;
+      m.cx += (m.tx - m.cx) * 0.04;
+      m.cy += (m.ty - m.cy) * 0.04;
 
       ctx.save();
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, w, h);
 
-      // 1. Soft Somatic / Atmospheric Nebulae (subdued, organic depth)
-      const nebulae = [
-        { x: w * 0.22 - m.cx * 28, y: h * 0.18 - m.cy * 20, r: Math.max(w, h) * 0.44, c: colors[0] },
-        { x: w * 0.78 - m.cx * 32, y: h * 0.28 + m.cy * 18, r: Math.max(w, h) * 0.42, c: colors[1] },
-        { x: w * 0.5 + m.cx * 22, y: h * 0.85 - m.cy * 24, r: Math.max(w, h) * 0.4, c: colors[2] },
-      ];
-      nebulae.forEach((n) => {
-        const grad = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.r);
-        grad.addColorStop(0, n.c + (isLight ? '1d' : '20'));
-        grad.addColorStop(0.5, n.c + (isLight ? '09' : '0b'));
-        grad.addColorStop(1, 'transparent');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, w, h);
-      });
+      // Subtle atmospheric aura centered behind the 3D ring
+      const cx = w * 0.5 - m.cx * 20;
+      const cy = Math.min(h * 0.49, 440) - m.cy * 16;
+      const ringRadius = Math.min(w, h) * 0.39;
 
-      // 2. Delicate Hairline Latitude Curves (clinical spatial reference)
-      const cx = w * 0.5 - m.cx * 24;
-      const cy = h * 0.48 - m.cy * 18;
-      ctx.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.045)' : 'rgba(255, 255, 255, 0.035)';
-      ctx.lineWidth = 1;
-      for (let ring = 1; ring <= 4; ring++) {
-        const rx = (w * 0.22) * ring * 0.65;
-        const ry = rx * 0.34;
+      const aura = ctx.createRadialGradient(cx, cy, ringRadius * 0.25, cx, cy, ringRadius * 1.45);
+      aura.addColorStop(0, 'transparent');
+      aura.addColorStop(0.55, accent + (isLight ? '12' : '14'));
+      aura.addColorStop(1, 'transparent');
+      ctx.fillStyle = aura;
+      ctx.fillRect(0, 0, w, h);
+
+      // 1. Background ambient speckle dust
+      dust.forEach((d) => {
+        const px = d.x * w - m.cx * 8;
+        const py = d.y * h - m.cy * 8;
+        const twinkle = 0.75 + Math.sin(time * 2 + d.phase) * 0.25;
+        ctx.fillStyle = cream + Math.round(d.alpha * twinkle * 255).toString(16).padStart(2, '0');
         ctx.beginPath();
-        ctx.ellipse(cx, cy + ring * 22, rx, ry, -0.08 + m.cx * 0.04, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      // 3. 3D Breathing Particle & Mist Cloud
-      const projected: { x: number; y: number; color: string; alpha: number }[] = [];
-      particles.forEach((p) => {
-        p.angle += p.speed;
-        const wave = Math.sin(time + p.phase) * 0.04;
-        const x3 = Math.cos(p.angle) * (p.radius + wave);
-        const z3 = Math.sin(p.angle) * (p.radius + wave) + p.z;
-        const y3 = p.yOffset + Math.cos(time * 0.8 + p.phase) * 0.05;
-
-        const scale = 1 / (Math.max(0.25, z3 + 0.75));
-        const sx = cx + x3 * w * 0.52 * scale - m.cx * 30 * scale;
-        const sy = cy + y3 * h * 0.44 * scale - m.cy * 22 * scale;
-        const col = colors[p.colorIdx];
-        const r = p.size * scale * 1.45;
-        const a = Math.min(0.65, p.alpha * scale * (isLight ? 0.85 : 1.05));
-
-        ctx.fillStyle = col + Math.round(a * 255).toString(16).padStart(2, '0');
-        ctx.beginPath();
-        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.arc(px, py, d.size, 0, Math.PI * 2);
         ctx.fill();
-
-        if (r > 1.8) {
-          projected.push({ x: sx, y: sy, color: col, alpha: a });
-        }
       });
 
-      // Whisper-thin constellation connections
-      for (let i = 0; i < projected.length; i += 2) {
-        for (let j = i + 1; j < Math.min(projected.length, i + 14); j++) {
-          const a = projected[i];
-          const b = projected[j];
-          const dist = Math.hypot(a.x - b.x, a.y - b.y);
-          if (dist < 135) {
-            const lineAlpha = (1 - dist / 135) * (isLight ? 0.08 : 0.12);
-            ctx.strokeStyle = a.color + Math.round(lineAlpha * 255).toString(16).padStart(2, '0');
-            ctx.lineWidth = 0.7;
-            ctx.beginPath();
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(b.x, b.y);
-            ctx.stroke();
-          }
-        }
-      }
+      // 2. 3D Hollow Ring / Sphere Stippled Cloud
+      const rotY = time * 0.22 + m.cx * 0.35;
+      const rotX = 0.32 + Math.sin(time * 0.3) * 0.06 + m.cy * 0.25;
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX);
+      const sinX = Math.sin(rotX);
 
-      // 4. Slow Rotating Wireframe 3D Polyhedra Anchors
-      polys.forEach((poly) => {
-        poly.rx += poly.vrx;
-        poly.ry += poly.vry;
-        const scale = 1 / (poly.z + 0.55);
-        const sx = w * 0.5 + poly.nx * w * 0.9 - m.cx * 35 * scale;
-        const sy = h * 0.5 + poly.ny * h * 0.85 - m.cy * 26 * scale;
-        const pts = OCTA_VERTS.map((v) => projectLocal(v, poly.rx, poly.ry, poly.size * scale));
-        const col = colors[poly.colorIdx];
+      shell.forEach((p) => {
+        p.theta += p.speed;
+        // Hollow ring-torus-sphere coordinates: keep center open like Byotone halo
+        const majorR = ringRadius * 0.78;
+        const tubeR = ringRadius * 0.29 * p.radialJitter;
+        const ringX = (majorR + tubeR * Math.cos(p.phi)) * Math.cos(p.theta);
+        const ringZ = (majorR + tubeR * Math.cos(p.phi)) * Math.sin(p.theta);
+        const ringY = tubeR * Math.sin(p.phi) * 1.45;
 
-        ctx.strokeStyle = col + (isLight ? '26' : '30');
-        ctx.lineWidth = 0.9;
-        OCTA_EDGES.forEach(([u, v]) => {
-          ctx.beginPath();
-          ctx.moveTo(sx + pts[u][0], sy + pts[u][1]);
-          ctx.lineTo(sx + pts[v][0], sy + pts[v][1]);
-          ctx.stroke();
-        });
+        // 3D rotation
+        const x1 = ringX * cosY - ringZ * sinY;
+        const z1 = ringX * sinY + ringZ * cosY;
+        const y2 = ringY * cosX - z1 * sinX;
+        const z2 = ringY * sinX + z1 * cosX;
+
+        const fov = 720;
+        const factor = fov / (fov + z2 + 220);
+        const sx = cx + x1 * factor;
+        const sy = cy + y2 * factor;
+
+        const depthAlpha = Math.max(0.1, Math.min(0.95, p.alpha * factor * (z2 < 0 ? 1.15 : 0.68)));
+        const col = p.tinted ? accent : cream;
+        ctx.fillStyle = col + Math.round(depthAlpha * 255).toString(16).padStart(2, '0');
+        ctx.beginPath();
+        ctx.arc(sx, sy, Math.max(0.5, p.size * factor * 1.15), 0, Math.PI * 2);
+        ctx.fill();
       });
 
       ctx.restore();
@@ -231,7 +177,6 @@ export const Background3D: React.FC<Background3DProps> = ({ theme, variant }) =>
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 h-full w-full"
       />
-      {/* Subtle organic grain veil inspired by Byotone */}
       <div aria-hidden="true" className="film-grain pointer-events-none fixed inset-0 z-0" />
     </>
   );

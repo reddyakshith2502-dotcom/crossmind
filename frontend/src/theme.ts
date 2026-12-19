@@ -1,5 +1,5 @@
 export type ThemeMode = 'dark' | 'light';
-export type ColorVariant = 'cyber' | 'aurora' | 'solar' | 'royal';
+export type ColorVariant = 'mint' | 'cyber' | 'solar' | 'royal';
 
 export interface ColorVariantConfig {
   id: ColorVariant;
@@ -12,55 +12,60 @@ export interface ColorVariantConfig {
   primaryHex: string;
   secondaryHex: string;
   tertiaryHex: string;
+  lightPrimaryHex: string;
 }
 
 export const COLOR_VARIANTS: Record<ColorVariant, ColorVariantConfig> = {
+  mint: {
+    id: 'mint',
+    name: 'Byotōne Mint',
+    tagline: 'Somatic Mint · Warm Ivory · Obsidian',
+    code: 'ALPHA · 8.0 HZ',
+    swatchA: '#98f5c7',
+    swatchB: '#34d399',
+    swatchC: '#e8e5dc',
+    primaryHex: '#98f5c7',
+    secondaryHex: '#34d399',
+    tertiaryHex: '#e8e5dc',
+    lightPrimaryHex: '#059669',
+  },
   cyber: {
     id: 'cyber',
-    name: 'Glacier Mist',
-    tagline: 'Ice Cyan · Slate Indigo · Sage',
-    code: '01·GLACIER',
-    swatchA: '#38bdf8',
+    name: 'Glacier Cyan',
+    tagline: 'Ice Cyan · Cobalt · Silver',
+    code: 'BETA · 14.0 HZ',
+    swatchA: '#7dd3fc',
     swatchB: '#818cf8',
-    swatchC: '#34d399',
-    primaryHex: '#38bdf8',
+    swatchC: '#e2e8f0',
+    primaryHex: '#7dd3fc',
     secondaryHex: '#818cf8',
-    tertiaryHex: '#34d399',
-  },
-  aurora: {
-    id: 'aurora',
-    name: 'Somatic Sage',
-    tagline: 'Eucalyptus · Seafoam · Dusk Plum',
-    code: '02·SAGE',
-    swatchA: '#2dd4bf',
-    swatchB: '#a78bfa',
-    swatchC: '#6ee7b7',
-    primaryHex: '#2dd4bf',
-    secondaryHex: '#a78bfa',
-    tertiaryHex: '#6ee7b7',
+    tertiaryHex: '#e2e8f0',
+    lightPrimaryHex: '#0284c7',
   },
   solar: {
     id: 'solar',
-    name: 'Warm Amber',
-    tagline: 'Saffron · Terracotta · Rose',
-    code: '03·AMBER',
-    swatchA: '#f59e0b',
-    swatchB: '#f43f5e',
-    swatchC: '#fb923c',
-    primaryHex: '#f59e0b',
-    secondaryHex: '#f43f5e',
-    tertiaryHex: '#fb923c',
+    name: 'Solar Amber',
+    tagline: 'Warm Amber · Coral · Cream',
+    code: 'THETA · 6.5 HZ',
+    swatchA: '#fcd34d',
+    swatchB: '#fb7185',
+    swatchC: '#fef3c7',
+    primaryHex: '#fcd34d',
+    secondaryHex: '#fb7185',
+    tertiaryHex: '#fef3c7',
+    lightPrimaryHex: '#d97706',
   },
   royal: {
     id: 'royal',
-    name: 'Velvet Dusk',
-    tagline: 'Orchid · Iris · Mist Blue',
-    code: '04·DUSK',
-    swatchA: '#e879f9',
-    swatchB: '#7c3aed',
-    swatchC: '#38bdf8',
-    primaryHex: '#e879f9',
-    secondaryHex: '#7c3aed',
-    tertiaryHex: '#38bdf8',
+    name: 'Velvet Orchid',
+    tagline: 'Orchid · Violet · Mist',
+    code: 'GAMMA · 40 HZ',
+    swatchA: '#f0abfc',
+    swatchB: '#a78bfa',
+    swatchC: '#e0e7ff',
+    primaryHex: '#f0abfc',
+    secondaryHex: '#a78bfa',
+    tertiaryHex: '#e0e7ff',
+    lightPrimaryHex: '#9333ea',
   },
 };
