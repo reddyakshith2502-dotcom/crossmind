@@ -16,8 +16,12 @@ from app.models import (
     ImpactAnalyzeRequest,
     ImpactAnalyzeResponse,
     IngestKnowledgeRequest,
+    OnboardingBriefResponse,
+    PRReviewRequest,
+    PRReviewResponse,
     RuntimeConfigRequest,
 )
+from app.pr_reviewer import PRSafetyGateService
 
 app = FastAPI(
     title=settings.app_name,
@@ -36,6 +40,7 @@ app.add_middleware(
 memory_engine = HindsightMemoryEngine()
 dependency_engine = DependencyIntelligenceEngine(memory_engine)
 synthesis_service = SynthesisService(memory_engine)
+pr_gate_service = PRSafetyGateService(memory_engine, dependency_engine)
 
 
 @app.get("/api/health")
@@ -93,6 +98,22 @@ async def analyze_proposed_change(req: ImpactAnalyzeRequest) -> ImpactAnalyzeRes
         target_service_id=req.target_service_id,
         role_id=req.role_id,
     )
+
+
+@app.post("/api/pr/review", response_model=PRReviewResponse)
+async def review_pull_request(req: PRReviewRequest) -> PRReviewResponse:
+    return await pr_gate_service.review_pr(req)
+
+
+@app.get("/api/timeline")
+def get_decision_timeline(role_id: str = "lead_eng") -> dict:
+    items, redacted = pr_gate_service.get_timeline(role_id=role_id)
+    return {"items": items, "redacted_notice": redacted, "count": len(items)}
+
+
+@app.get("/api/onboarding/{role_id}", response_model=OnboardingBriefResponse)
+def get_onboarding_brief(role_id: str) -> OnboardingBriefResponse:
+    return pr_gate_service.get_onboarding_brief(role_id=role_id)
 
 
 @app.post("/api/knowledge/ingest")

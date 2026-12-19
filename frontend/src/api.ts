@@ -5,12 +5,15 @@ import type {
   MemoryCategory,
   MemoryRecord,
   MetricsSummary,
+  OnboardingBriefResponse,
+  PRReviewResponse,
   PermissionScope,
   RedactedNotice,
   RuntimeConfig,
   ServiceNode,
   SourceType,
   TelemetryEvent,
+  TimelineItem,
   UserRoleProfile,
 } from './types';
 
@@ -98,4 +101,21 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  reviewPR: (payload: {
+    pr_title: string;
+    author: string;
+    changed_files: string[];
+    diff_snippet: string;
+    role_id: string;
+  }) =>
+    request<PRReviewResponse>('/api/pr/review', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getTimeline: (roleId: string) =>
+    request<{ items: TimelineItem[]; redacted_notice?: RedactedNotice | null; count: number }>(
+      `/api/timeline?role_id=${encodeURIComponent(roleId)}`
+    ),
+  getOnboardingBrief: (roleId: string) =>
+    request<OnboardingBriefResponse>(`/api/onboarding/${encodeURIComponent(roleId)}`),
 };

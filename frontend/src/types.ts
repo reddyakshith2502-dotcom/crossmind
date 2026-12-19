@@ -160,3 +160,45 @@ export interface RuntimeConfig {
   groq_configured: boolean;
   memory_mode: string;
 }
+
+export interface PRReviewResponse {
+  pr_title: string;
+  author: string;
+  risk_score: number;
+  verdict: 'safe_to_merge' | 'review_required' | 'block_until_verified';
+  verdict_label: string;
+  verdict_summary: string;
+  detected_services: ServiceNode[];
+  affected_services: AffectedServiceImpact[];
+  recalled_warnings: RecallTraceItem[];
+  required_reviewers: string[];
+  action_items: string[];
+  github_comment_markdown: string;
+  redacted_notice?: RedactedNotice | null;
+  latency_ms: number;
+}
+
+export interface TimelineItem {
+  id: string;
+  date: string;
+  year: string;
+  category: MemoryCategory;
+  title: string;
+  summary: string;
+  impact_note?: string | null;
+  team: string;
+  source_ref: string;
+  service_ids: string[];
+  is_superseded: boolean;
+  is_newly_learned: boolean;
+}
+
+export interface OnboardingBriefResponse {
+  role: UserRoleProfile;
+  welcome_headline: string;
+  top_rules: string[];
+  critical_traps: MemoryRecord[];
+  key_owners: { owner: string; team: string; owns: string }[];
+  accessible_count: number;
+  redacted_notice?: RedactedNotice | null;
+}

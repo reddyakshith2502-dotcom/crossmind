@@ -83,6 +83,8 @@ export const DependencyGraphView: React.FC<DependencyGraphViewProps> = ({
   const [targetId, setTargetId] = useState<string>(CHANGE_PRESETS[0].targetId);
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
   const [checkedItems, setCheckedItems] = useState<Record<number, boolean>>({});
+  const [teamFilter, setTeamFilter] = useState<string>('ALL');
+  const [focusImpactedOnly, setFocusImpactedOnly] = useState(false);
 
   const serviceById = useMemo(() => {
     const map: Record<string, ServiceNode> = {};
@@ -207,17 +209,44 @@ export const DependencyGraphView: React.FC<DependencyGraphViewProps> = ({
               <GitBranch className="h-4 w-4 text-cyan-400" />
               System Connection Map (Click any box to inspect)
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+              <button
+                type="button"
+                onClick={() => setFocusImpactedOnly((v) => !v)}
+                className={`rounded-lg border px-2.5 py-1 font-semibold transition ${
+                  focusImpactedOnly
+                    ? 'border-rose-400/50 bg-rose-500/15 text-rose-200'
+                    : 'border-white/10 bg-white/[0.03] text-slate-300 hover:text-white'
+                }`}
+              >
+                {focusImpactedOnly ? 'Showing Impacted Only' : 'Highlight Impact Only'}
+              </button>
               <span className="flex items-center gap-1.5">
-                <span className="inline-block h-0.5 w-4 bg-emerald-400" /> Confirmed Link
+                <span className="inline-block h-0.5 w-4 bg-emerald-400" /> Confirmed
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-amber-400" /> Likely Link
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="inline-block h-0.5 w-4 border-t-2 border-dotted border-slate-400" /> Unverified
+                <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-amber-400" /> Likely
               </span>
             </div>
+          </div>
+
+          <div className="mb-3 flex flex-wrap items-center gap-1.5">
+            {['ALL', 'Checkout UI', 'Cloud Platform', 'Identity & Auth', 'Core Payments', 'Ledger & Data'].map(
+              (tm) => (
+                <button
+                  key={tm}
+                  type="button"
+                  onClick={() => setTeamFilter(tm)}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                    teamFilter === tm
+                      ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200'
+                      : 'border-white/10 bg-white/[0.02] text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {tm === 'ALL' ? 'All Teams' : tm}
+                </button>
+              )
+            )}
           </div>
 
           <div className="relative overflow-hidden rounded-xl border border-white/10 bg-[#05070C] bg-grid-pattern">
@@ -333,11 +362,17 @@ export const DependencyGraphView: React.FC<DependencyGraphViewProps> = ({
                   <g
                     key={svc.id}
                     transform={`translate(${svc.x}, ${svc.y})`}
+                    opacity={
+                      (teamFilter !== 'ALL' && svc.team !== teamFilter && !isTarget && !impact) ||
+                      (focusImpactedOnly && !isTarget && !impact)
+                        ? 0.22
+                        : 1
+                    }
                     onClick={() => {
                       onSelectService(svc.id);
                       setTargetId(svc.id);
                     }}
-                    className="cursor-pointer"
+                    className="cursor-pointer transition-opacity duration-200"
                   >
                     {isTarget && (
                       <circle

@@ -107,3 +107,34 @@ def test_before_after_hindsight_learning() -> None:
     after_data = after_res.json()
     assert any(r["memory"]["is_newly_learned"] for r in after_data["recalled_memories"])
     assert "micro-batching" in after_data["suggested_next_step"].lower() or "pgbouncer" in after_data["suggested_next_step"].lower()
+
+
+def test_pr_safety_gate_timeline_and_onboarding() -> None:
+    _use_temp_db()
+    client = TestClient(app)
+
+    pr_res = client.post(
+        "/api/pr/review",
+        json={
+            "pr_title": "PR #2104: Nest transaction_ref_id under metadata in Payment Intent API v2",
+            "author": "elena.rostova",
+            "changed_files": ["services/payment_api/schemas.py", "services/payment_api/routes.py"],
+            "diff_snippet": "- return {'transaction_ref_id': ref_id}\n+ return {'metadata': {'transaction_ref_id': ref_id}}",
+            "role_id": "lead_eng",
+        },
+    )
+    assert pr_res.status_code == 200
+    pr_data = pr_res.json()
+    assert pr_data["risk_score"] >= 50
+    assert "CROSSMIND AI" in pr_data["github_comment_markdown"]
+
+    tl_res = client.get("/api/timeline?role_id=lead_eng")
+    assert tl_res.status_code == 200
+    assert tl_res.json()["count"] >= 9
+
+    ob_res = client.get("/api/onboarding/new_hire")
+    assert ob_res.status_code == 200
+    ob_data = ob_res.json()
+    assert ob_data["redacted_notice"] is not None
+    assert len(ob_data["top_rules"]) >= 1
+

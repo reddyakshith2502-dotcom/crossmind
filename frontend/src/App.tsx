@@ -3,8 +3,10 @@ import {
   Activity,
   BrainCircuit,
   CheckCircle2,
+  Command,
   Database,
   GitCompare,
+  GitPullRequest,
   Layers,
   MessageSquareText,
   Network,
@@ -15,10 +17,12 @@ import {
 } from 'lucide-react';
 import { api } from './api';
 import { AskWorkbench } from './components/AskWorkbench';
+import { CommandPalette, type CommandTabKey } from './components/CommandPalette';
 import { DependencyGraphView } from './components/DependencyGraphView';
 import { LearningLabView } from './components/LearningLabView';
 import { MemoryBankView } from './components/MemoryBankView';
 import { ObservabilityView } from './components/ObservabilityView';
+import { PRSafetyGateView } from './components/PRSafetyGateView';
 import { SettingsModal } from './components/SettingsModal';
 import type {
   AskResponse,
@@ -27,16 +31,19 @@ import type {
   MemoryCategory,
   MemoryRecord,
   MetricsSummary,
+  OnboardingBriefResponse,
+  PRReviewResponse,
   PermissionScope,
   RedactedNotice,
   RuntimeConfig,
   ServiceNode,
   SourceType,
   TelemetryEvent,
+  TimelineItem,
   UserRoleProfile,
 } from './types';
 
-type TabKey = 'ask' | 'graph' | 'learning' | 'memories' | 'telemetry';
+type TabKey = CommandTabKey;
 
 export function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('ask');
@@ -48,6 +55,8 @@ export function App() {
   const [selectedServiceId, setSelectedServiceId] = useState<string>('payment-api');
 
   const [memories, setMemories] = useState<MemoryRecord[]>([]);
+  const [timeline, setTimeline] = useState<TimelineItem[]>([]);
+  const [onboardingBrief, setOnboardingBrief] = useState<OnboardingBriefResponse | null>(null);
   const [redactedNotice, setRedactedNotice] = useState<RedactedNotice | null>(null);
   const [metrics, setMetrics] = useState<MetricsSummary | null>(null);
   const [telemetry, setTelemetry] = useState<TelemetryEvent[]>([]);
@@ -59,18 +68,47 @@ export function App() {
   const [impactResult, setImpactResult] = useState<ImpactAnalyzeResponse | null>(null);
   const [impactLoading, setImpactLoading] = useState(false);
 
+  const [prReview, setPrReview] = useState<PRReviewResponse | null>(null);
+  const [prLoading, setPrLoading] = useState(false);
+
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    setTimeout(() => {
+      setToast((curr) => (curr === message ? null : curr));
+    }, 2800);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      } else if (e.key === 'Escape') {
+        setCmdOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const refreshMetadata = useCallback(async (activeRole: string) => {
     try {
-      const [memRes, metricsRes, telRes, cfgRes] = await Promise.all([
+      const [memRes, tlRes, obRes, metricsRes, telRes, cfgRes] = await Promise.all([
         api.getMemories(activeRole),
+        api.getTimeline(activeRole),
+        api.getOnboardingBrief(activeRole),
         api.getMetrics(),
         api.getTelemetry(30),
         api.getConfig(),
       ]);
       setMemories(memRes.memories);
+      setTimeline(tlRes.items);
+      setOnboardingBrief(obRes);
       setRedactedNotice(memRes.redacted_notice || null);
       setMetrics(metricsRes);
       setTelemetry(telRes.events);
@@ -91,19 +129,32 @@ export function App() {
         await refreshMetadata('dev_payments');
 
         setAskLoading(true);
-        const initialAsk = await api.ask(
-          'Why are we still using the old payment authentication method instead of the new OAuth3 service?',
-          'dev_payments'
-        );
+        const [initialAsk, initialImpact, initialPR] = await Promise.all([
+          api.ask(
+            'Why are we still using the old payment authentication method instead of the new OAuth3 service?',
+            'dev_payments'
+          ),
+          api.analyzeImpact(
+            'Update the Payment Intent API v2 response format by nesting transaction_ref_id inside metadata and renaming next_action.',
+            'payment-api',
+            'lead_eng'
+          ),
+          api.reviewPR({
+            pr_title: 'PR #2104: Nest transaction_ref_id under metadata in Payment Intent API v2',
+            author: 'elena.rostova',
+            changed_files: [
+              'services/payment_api/schemas/response.py',
+              'services/payment_api/routes/authorize.py',
+            ],
+            diff_snippet:
+              '- return {"status": "authorized", "transaction_ref_id": ref_id, "next_action": action}\n+ return {"status": "authorized", "metadata": {"transaction_ref_id": ref_id}, "action_flow": action}',
+            role_id: 'lead_eng',
+          }),
+        ]);
         setLastAsk(initialAsk);
-        setAskLoading(false);
-
-        const initialImpact = await api.analyzeImpact(
-          'Update the Payment Intent API v2 response format by nesting transaction_ref_id inside metadata and renaming next_action.',
-          'payment-api',
-          'lead_eng'
-        );
         setImpactResult(initialImpact);
+        setPrReview(initialPR);
+        setAskLoading(false);
         await refreshMetadata('dev_payments');
       } catch (err) {
         setAskLoading(false);
@@ -115,6 +166,8 @@ export function App() {
 
   const handleRoleChange = async (newRoleId: string) => {
     setRoleId(newRoleId);
+    const chosen = roles.find((r) => r.id === newRoleId);
+    if (chosen) showToast(`Switched view to ${chosen.name} (${chosen.title})`);
     await refreshMetadata(newRoleId);
     if (lastAsk?.query) {
       setAskLoading(true);
@@ -154,6 +207,23 @@ export function App() {
     }
   };
 
+  const handleReviewPR = async (payload: {
+    pr_title: string;
+    author: string;
+    changed_files: string[];
+    diff_snippet: string;
+  }) => {
+    setPrLoading(true);
+    try {
+      const res = await api.reviewPR({ ...payload, role_id: roleId });
+      setPrReview(res);
+      await refreshMetadata(roleId);
+      return res;
+    } finally {
+      setPrLoading(false);
+    }
+  };
+
   const handleIngest = async (payload: {
     title: string;
     raw_text: string;
@@ -166,6 +236,7 @@ export function App() {
     category?: MemoryCategory;
   }) => {
     const res = await api.ingestKnowledge(payload, roleId);
+    showToast(`Saved "${res.memory.title}" to Hindsight memory`);
     await refreshMetadata(roleId);
     return res.memory;
   };
@@ -181,12 +252,14 @@ export function App() {
     severity: 'P0' | 'P1' | 'P2';
   }) => {
     const res = await api.confirmIncident(payload, roleId);
+    showToast('New outage lesson saved to persistent memory');
     await refreshMetadata(roleId);
     return res.memories_created;
   };
 
   const handleResetDemo = async () => {
     await api.resetDemo();
+    showToast('Demo memory bank reset to initial baseline');
     await refreshMetadata(roleId);
     if (lastAsk?.query) {
       const refreshed = await api.ask(lastAsk.query, roleId);
@@ -220,16 +293,22 @@ export function App() {
       badge: 'Core',
     },
     {
+      key: 'pr_gate',
+      label: 'PR Safety Gate',
+      hint: 'Scan code diffs before merging',
+      icon: <GitPullRequest className="h-4 w-4" />,
+      badge: 'Pro',
+    },
+    {
       key: 'learning',
       label: 'Live Learning Demo',
       hint: 'Before vs. After',
       icon: <GitCompare className="h-4 w-4" />,
-      badge: 'Hindsight',
     },
     {
       key: 'memories',
-      label: 'Knowledge Library',
-      hint: 'Saved notes & fixes',
+      label: 'History & Library',
+      hint: 'Timeline, notes & onboarding guide',
       icon: <Database className="h-4 w-4" />,
       badge: metrics ? String(metrics.total_memories) : undefined,
     },
@@ -243,6 +322,14 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#05070C] bg-aurora text-slate-100">
+      {/* Floating Toast */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border border-cyan-400/40 bg-[#0D1525]/95 px-4 py-2.5 text-xs font-semibold text-cyan-100 shadow-2xl backdrop-blur-md">
+          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+          <span>{toast}</span>
+        </div>
+      )}
+
       {/* Sticky Top Command Bar */}
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#05070C]/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
@@ -267,8 +354,21 @@ export function App() {
             </div>
           </div>
 
-          {/* Right Controls: Role Switcher + Settings */}
+          {/* Right Controls: Quick Command + Role Switcher + Settings */}
           <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-[#0C101A] px-3 py-2 text-xs text-slate-300 transition hover:border-cyan-400/50 hover:text-white"
+              title="Open Quick Command Bar (Ctrl+K)"
+            >
+              <Command className="h-3.5 w-3.5 text-cyan-400" />
+              <span className="hidden md:inline">Quick Jump</span>
+              <kbd className="rounded border border-white/15 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                Ctrl+K
+              </kbd>
+            </button>
+
             <div
               className="flex items-center gap-2 rounded-xl border border-white/12 bg-[#0C101A] px-3 py-2"
               title="Switch team member role to see how private notes are protected"
@@ -389,16 +489,16 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('telemetry')}
+              onClick={() => setActiveTab('pr_gate')}
               className="glass-panel flex items-center justify-between rounded-xl px-4 py-3 text-left transition hover:border-emerald-400/40"
             >
               <div>
-                <div className="text-[11px] font-medium text-slate-400">Proof-Backed Answers</div>
+                <div className="text-[11px] font-medium text-slate-400">PR Safety Gate</div>
                 <div className="mt-0.5 font-display text-lg font-extrabold text-emerald-300">
-                  {metrics.answer_traceability_pct}% Verified
+                  {prReview ? `${prReview.risk_score}/100 Last Scan` : 'Ready'}
                 </div>
               </div>
-              <CheckCircle2 className="h-5 w-5 text-emerald-400/80" />
+              <GitPullRequest className="h-5 w-5 text-emerald-400/80" />
             </button>
 
             <button
@@ -442,6 +542,15 @@ export function App() {
           />
         )}
 
+        {activeTab === 'pr_gate' && (
+          <PRSafetyGateView
+            onReviewPR={handleReviewPR}
+            reviewResult={prReview}
+            loading={prLoading}
+            onNotify={showToast}
+          />
+        )}
+
         {activeTab === 'learning' && (
           <LearningLabView
             onAskQuery={(q) => handleAsk(q)}
@@ -453,6 +562,8 @@ export function App() {
         {activeTab === 'memories' && (
           <MemoryBankView
             memories={memories}
+            timeline={timeline}
+            onboardingBrief={onboardingBrief}
             redactedNotice={redactedNotice}
             services={services}
             onIngest={handleIngest}
@@ -464,6 +575,23 @@ export function App() {
         )}
       </main>
 
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        roles={roles}
+        services={services}
+        onNavigateTab={(tab) => setActiveTab(tab)}
+        onSelectRole={(id) => void handleRoleChange(id)}
+        onRunQuestion={(q) => {
+          setActiveTab('ask');
+          void handleAsk(q);
+        }}
+        onInspectService={(sid) => {
+          setSelectedServiceId(sid);
+          setActiveTab('graph');
+        }}
+      />
+
       <SettingsModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
@@ -471,6 +599,7 @@ export function App() {
         onSaveConfig={async (payload) => {
           const updated = await api.updateConfig(payload);
           setConfig(updated);
+          showToast('Cloud integration settings updated');
           await refreshMetadata(roleId);
         }}
         onResetDemo={handleResetDemo}

@@ -179,3 +179,54 @@ class TelemetryEvent(BaseModel):
     latency_ms: float
     timestamp: str
     mode: str
+
+
+class PRReviewRequest(BaseModel):
+    pr_title: str
+    author: str = "alex.rivera"
+    changed_files: list[str] = Field(default_factory=list)
+    diff_snippet: str
+    role_id: str = "lead_eng"
+
+
+class PRReviewResponse(BaseModel):
+    pr_title: str
+    author: str
+    risk_score: int
+    verdict: Literal["safe_to_merge", "review_required", "block_until_verified"]
+    verdict_label: str
+    verdict_summary: str
+    detected_services: list[ServiceNode] = Field(default_factory=list)
+    affected_services: list[AffectedServiceImpact] = Field(default_factory=list)
+    recalled_warnings: list[RecallTraceItem] = Field(default_factory=list)
+    required_reviewers: list[str] = Field(default_factory=list)
+    action_items: list[str] = Field(default_factory=list)
+    github_comment_markdown: str
+    redacted_notice: Optional[RedactedNotice] = None
+    latency_ms: float
+
+
+class TimelineItem(BaseModel):
+    id: str
+    date: str
+    year: str
+    category: MemoryCategory
+    title: str
+    summary: str
+    impact_note: Optional[str] = None
+    team: str
+    source_ref: str
+    service_ids: list[str] = Field(default_factory=list)
+    is_superseded: bool = False
+    is_newly_learned: bool = False
+
+
+class OnboardingBriefResponse(BaseModel):
+    role: UserRoleProfile
+    welcome_headline: str
+    top_rules: list[str]
+    critical_traps: list[MemoryRecord]
+    key_owners: list[dict[str, str]]
+    accessible_count: int
+    redacted_notice: Optional[RedactedNotice] = None
+

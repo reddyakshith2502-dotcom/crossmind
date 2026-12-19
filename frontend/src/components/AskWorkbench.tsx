@@ -3,9 +3,11 @@ import {
   AlertOctagon,
   ArrowRight,
   BookMarked,
+  Check,
   CheckCircle2,
   Clock,
   Compass,
+  Copy,
   FileWarning,
   History,
   Lock,
@@ -61,6 +63,21 @@ export const AskWorkbench: React.FC<AskWorkbenchProps> = ({
   onJumpToGraph,
 }) => {
   const [query, setQuery] = useState(PRESET_QUESTIONS[0].query);
+  const [copiedBrief, setCopiedBrief] = useState(false);
+
+  const handleCopyBrief = async () => {
+    if (!lastResponse) return;
+    const text = [
+      `Question: ${lastResponse.query}`,
+      `Summary: ${lastResponse.summary_answer}`,
+      `Why It Was Built This Way: ${lastResponse.historical_context}`,
+      `What Happened Last Time: ${lastResponse.what_happened_previously}`,
+      `Recommended Next Step: ${lastResponse.suggested_next_step}`,
+    ].join('\n\n');
+    await navigator.clipboard.writeText(text);
+    setCopiedBrief(true);
+    setTimeout(() => setCopiedBrief(false), 1800);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -214,6 +231,14 @@ export const AskWorkbench: React.FC<AskWorkbenchProps> = ({
                   <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-slate-300">
                     <Clock className="h-3 w-3 text-cyan-400" /> {lastResponse.latency_ms}ms
                   </span>
+                  <button
+                    type="button"
+                    onClick={handleCopyBrief}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1 font-medium text-slate-200 transition hover:border-cyan-400/50 hover:text-white"
+                  >
+                    {copiedBrief ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                    {copiedBrief ? 'Copied' : 'Copy Brief'}
+                  </button>
                 </div>
               </div>
 
