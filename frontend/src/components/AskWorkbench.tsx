@@ -16,6 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { AskResponse, UserRoleProfile } from '../types';
+import type { ColorVariant, ThemeMode } from '../theme';
 import {
   CategoryBadge,
   NewlyLearnedBadge,
@@ -23,6 +24,7 @@ import {
   ScopeBadge,
   SourceBadge,
 } from './BadgeHelpers';
+import { HindsightCore3D } from './HindsightCore3D';
 
 interface AskWorkbenchProps {
   currentRole: UserRoleProfile;
@@ -30,6 +32,10 @@ interface AskWorkbenchProps {
   lastResponse: AskResponse | null;
   loading: boolean;
   onJumpToGraph: (serviceId?: string) => void;
+  theme: ThemeMode;
+  variant: ColorVariant;
+  memoryCount: number;
+  newlyLearnedCount: number;
 }
 
 const PRESET_QUESTIONS = [
@@ -61,6 +67,10 @@ export const AskWorkbench: React.FC<AskWorkbenchProps> = ({
   lastResponse,
   loading,
   onJumpToGraph,
+  theme,
+  variant,
+  memoryCount,
+  newlyLearnedCount,
 }) => {
   const [query, setQuery] = useState(PRESET_QUESTIONS[0].query);
   const [copiedBrief, setCopiedBrief] = useState(false);
@@ -92,64 +102,82 @@ export const AskWorkbench: React.FC<AskWorkbenchProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Hero Question Card */}
+      {/* Hero Question Card + Interactive 3D Memory Core */}
       <div className="glass-panel relative overflow-hidden rounded-2xl p-6 sm:p-7">
-        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-cyan-500/12 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-indigo-500/10 blur-3xl" />
+        <div
+          className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full blur-3xl"
+          style={{ background: 'var(--accent-glow-1)' }}
+        />
+        <div
+          className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full blur-3xl"
+          style={{ background: 'var(--accent-glow-2)' }}
+        />
 
-        <div className="relative flex flex-col gap-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-xs font-medium text-cyan-200">
-                <Sparkles className="h-3.5 w-3.5 text-cyan-300" />
-                Viewing as {currentRole.name} · {currentRole.team}
+        <div className="relative grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
+          <div className="flex flex-col gap-5 lg:col-span-9">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="accent-badge inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Viewing as {currentRole.name} · {currentRole.team}
+                </div>
+                <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-white">
+                  Ask Why Any Technical Decision Was Made
+                </h2>
+                <p className="mt-1.5 max-w-2xl text-sm text-slate-300">
+                  Search across past design docs, outages, team chats, and code changes—every answer includes real proof and respects your team permissions.
+                </p>
               </div>
-              <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-white">
-                Ask Why Any Technical Decision Was Made
-              </h2>
-              <p className="mt-1.5 max-w-2xl text-sm text-slate-300">
-                Search across past design docs, outages, team chats, and code changes—every answer includes real proof and respects your team permissions.
-              </p>
+            </div>
+
+            <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Ask a question like: Why did we build it this way? What broke last time?"
+                  className="w-full rounded-xl border border-white/15 bg-[#06080D] py-3.5 pl-11 pr-4 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-cyan-400/70 focus:ring-2 focus:ring-cyan-500/25"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="accent-gradient-btn inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50"
+              >
+                <Zap className="h-4 w-4" />
+                {loading ? 'Searching Memory...' : 'Ask CROSSMIND'}
+              </button>
+            </form>
+
+            {/* Plain-English Example Questions */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-xs font-medium text-slate-400">Try asking:</span>
+              {PRESET_QUESTIONS.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => handlePreset(item.query)}
+                  className="surface-pill group inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs text-slate-200 transition hover:border-cyan-400/50 hover:text-white"
+                >
+                  <span className="accent-badge rounded-md px-1.5 py-0.5 text-[10px] font-semibold">
+                    {item.tag}
+                  </span>
+                  <span>{item.label}</span>
+                </button>
+              ))}
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Ask a question like: Why did we build it this way? What broke last time?"
-                className="w-full rounded-xl border border-white/15 bg-[#06080D] py-3.5 pl-11 pr-4 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-cyan-400/70 focus:ring-2 focus:ring-cyan-500/25"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500 px-6 py-3.5 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/25 transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50"
-            >
-              <Zap className="h-4 w-4" />
-              {loading ? 'Searching Memory...' : 'Ask CROSSMIND'}
-            </button>
-          </form>
-
-          {/* Plain-English Example Questions */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 text-xs font-medium text-slate-400">Try asking:</span>
-            {PRESET_QUESTIONS.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                onClick={() => handlePreset(item.query)}
-                className="group inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-slate-200 transition hover:border-cyan-400/50 hover:bg-cyan-500/12 hover:text-white"
-              >
-                <span className="rounded-md bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300">
-                  {item.tag}
-                </span>
-                <span>{item.label}</span>
-              </button>
-            ))}
+          <div className="flex justify-center lg:col-span-3">
+            <HindsightCore3D
+              theme={theme}
+              variant={variant}
+              memoryCount={memoryCount}
+              newlyLearnedCount={newlyLearnedCount}
+              pulseActive={loading}
+            />
           </div>
         </div>
       </div>

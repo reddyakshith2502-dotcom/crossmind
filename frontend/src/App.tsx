@@ -9,10 +9,13 @@ import {
   GitPullRequest,
   Layers,
   MessageSquareText,
+  Moon,
   Network,
+  Palette,
   Settings,
   Shield,
   Sparkles,
+  Sun,
   UserCheck,
 } from 'lucide-react';
 import { api } from './api';
@@ -24,6 +27,7 @@ import { MemoryBankView } from './components/MemoryBankView';
 import { ObservabilityView } from './components/ObservabilityView';
 import { PRSafetyGateView } from './components/PRSafetyGateView';
 import { SettingsModal } from './components/SettingsModal';
+import { COLOR_VARIANTS, type ColorVariant, type ThemeMode } from './theme';
 import type {
   AskResponse,
   DependencyEdge,
@@ -75,6 +79,25 @@ export function App() {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
+
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    const saved = localStorage.getItem('crossmind_theme');
+    return saved === 'light' ? 'light' : 'dark';
+  });
+  const [variant, setVariant] = useState<ColorVariant>(() => {
+    const saved = localStorage.getItem('crossmind_variant') as ColorVariant | null;
+    return saved && saved in COLOR_VARIANTS ? saved : 'cyber';
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('crossmind_theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-accent', variant);
+    localStorage.setItem('crossmind_variant', variant);
+  }, [variant]);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -321,21 +344,21 @@ export function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#05070C] bg-aurora text-slate-100">
+    <div className="app-shell min-h-screen">
       {/* Floating Toast */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border border-cyan-400/40 bg-[#0D1525]/95 px-4 py-2.5 text-xs font-semibold text-cyan-100 shadow-2xl backdrop-blur-md">
+        <div className="glass-panel fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-main shadow-2xl">
           <CheckCircle2 className="h-4 w-4 text-emerald-400" />
           <span>{toast}</span>
         </div>
       )}
 
       {/* Sticky Top Command Bar */}
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#05070C]/85 backdrop-blur-xl">
+      <header className="app-header sticky top-0 z-30 border-b backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
           {/* Brand */}
           <div className="flex items-center gap-3.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 via-sky-400 to-indigo-600 text-slate-950 shadow-lg shadow-cyan-500/25">
+            <div className="accent-gradient-bg force-white flex h-10 w-10 items-center justify-center rounded-xl shadow-lg">
               <BrainCircuit className="h-5 w-5" />
             </div>
             <div>
@@ -345,7 +368,7 @@ export function App() {
                 </h1>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  LIVE MEMORY ON
+                  3D · LIVE MEMORY
                 </span>
               </div>
               <p className="text-xs text-slate-400">
@@ -354,35 +377,86 @@ export function App() {
             </div>
           </div>
 
-          {/* Right Controls: Quick Command + Role Switcher + Settings */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          {/* Right Controls: Color Variants + Light/Dark Toggle + Quick Command + Role Switcher + Settings */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Extraordinary 4-Palette Swatch Picker */}
+            <div
+              className="surface-solid flex items-center gap-1.5 rounded-xl px-2.5 py-1.5"
+              title="Choose Color Variant"
+            >
+              <Palette className="h-3.5 w-3.5 text-slate-400" />
+              {(Object.keys(COLOR_VARIANTS) as ColorVariant[]).map((key) => {
+                const cfg = COLOR_VARIANTS[key];
+                const active = variant === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setVariant(key);
+                      showToast(`Palette switched to ${cfg.name}`);
+                    }}
+                    title={`${cfg.name} (${cfg.tagline})`}
+                    className={`relative h-4 w-4 rounded-full transition-transform ${
+                      active ? 'scale-110 ring-2 ring-offset-2 ring-offset-transparent ring-cyan-400' : 'opacity-75 hover:opacity-100 hover:scale-105'
+                    }`}
+                    style={{
+                      background: `linear-gradient(135deg, ${cfg.swatchA}, ${cfg.swatchB})`,
+                    }}
+                  />
+                );
+              })}
+            </div>
+
+            {/* Light / Dark Theme Toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                const next: ThemeMode = theme === 'dark' ? 'light' : 'dark';
+                setTheme(next);
+                showToast(`Switched to ${next === 'light' ? 'Light Pearl' : 'Dark Obsidian'} theme`);
+              }}
+              className="surface-solid inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-cyan-400/50"
+              title="Toggle Light / Dark Theme"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="h-3.5 w-3.5 text-amber-400" />
+                  <span className="hidden sm:inline">Light</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="h-3.5 w-3.5 text-indigo-500" />
+                  <span className="hidden sm:inline">Dark</span>
+                </>
+              )}
+            </button>
+
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-[#0C101A] px-3 py-2 text-xs text-slate-300 transition hover:border-cyan-400/50 hover:text-white"
+              className="surface-solid inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs text-slate-300 transition hover:border-cyan-400/50 hover:text-white"
               title="Open Quick Command Bar (Ctrl+K)"
             >
               <Command className="h-3.5 w-3.5 text-cyan-400" />
-              <span className="hidden md:inline">Quick Jump</span>
               <kbd className="rounded border border-white/15 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
                 Ctrl+K
               </kbd>
             </button>
 
             <div
-              className="flex items-center gap-2 rounded-xl border border-white/12 bg-[#0C101A] px-3 py-2"
+              className="surface-solid flex items-center gap-1.5 rounded-xl px-2.5 py-2"
               title="Switch team member role to see how private notes are protected"
             >
-              <UserCheck className="h-4 w-4 text-cyan-400" />
-              <span className="text-xs text-slate-400">Viewing as:</span>
+              <UserCheck className="h-4 w-4 shrink-0 text-cyan-400" />
               <select
                 value={roleId}
                 onChange={(e) => handleRoleChange(e.target.value)}
-                className="cursor-pointer bg-transparent text-xs font-semibold text-white outline-none"
+                className="max-w-[205px] cursor-pointer truncate bg-transparent text-xs font-semibold text-white outline-none"
               >
                 {roles.map((r) => (
                   <option key={r.id} value={r.id} className="bg-[#0C101A] text-slate-100">
-                    {r.name} ({r.title})
+                    {r.name} · {r.title}
                   </option>
                 ))}
               </select>
@@ -390,16 +464,16 @@ export function App() {
 
             <button
               onClick={() => setSettingsOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-[#0C101A] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-cyan-400/50 hover:text-white"
+              className="surface-solid inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-cyan-400/50 hover:text-white"
             >
               <Settings className="h-3.5 w-3.5 text-slate-400" />
-              <span className="hidden sm:inline">Connect Cloud AI</span>
+              <span className="hidden sm:inline">Cloud AI</span>
             </button>
           </div>
         </div>
 
         {/* Navigation Rail */}
-        <div className="border-t border-white/8 bg-[#080B12]/90">
+        <div className="app-subnav border-t">
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 sm:px-6">
             <nav className="flex flex-wrap items-center gap-1.5 py-2">
               {navTabs.map((tab) => {
@@ -523,6 +597,10 @@ export function App() {
             onAsk={handleAsk}
             lastResponse={lastAsk}
             loading={askLoading}
+            theme={theme}
+            variant={variant}
+            memoryCount={metrics?.total_memories || memories.length || 10}
+            newlyLearnedCount={metrics?.newly_learned_count || 0}
             onJumpToGraph={(serviceId) => {
               if (serviceId) setSelectedServiceId(serviceId);
               setActiveTab('graph');
@@ -539,6 +617,7 @@ export function App() {
             onAnalyzeImpact={handleAnalyzeImpact}
             impactResult={impactResult}
             loading={impactLoading}
+            theme={theme}
           />
         )}
 
