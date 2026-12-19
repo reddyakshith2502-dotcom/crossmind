@@ -202,3 +202,25 @@ export interface OnboardingBriefResponse {
   accessible_count: number;
   redacted_notice?: RedactedNotice | null;
 }
+
+export interface ReplaySide {
+  label: string;
+  verdict: 'APPROVE' | 'WARN' | 'BLOCK';
+  risk_score: number;
+  reasoning: string;
+  citations: string[];
+  blind_spots: string[];
+  traceability_pct: number;
+}
+
+export interface CounterfactualReplayResponse {
+  proposed_change: string;
+  target_service_name: string;
+  without_memory: ReplaySide;
+  with_hindsight: ReplaySide;
+  delta_summary: string;
+  recalled_memories: RecallTraceItem[];
+  affected_services_count: number;
+  redacted_notice?: RedactedNotice | null;
+  latency_ms: number;
+}

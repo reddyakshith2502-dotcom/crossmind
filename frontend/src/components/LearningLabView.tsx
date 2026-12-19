@@ -1,15 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  AlertOctagon,
   ArrowRight,
   Brain,
   CheckCircle2,
+  EyeOff,
   Flame,
   GitCompare,
   Play,
   RotateCcw,
+  ShieldAlert,
   Sparkles,
 } from 'lucide-react';
-import type { AskResponse, MemoryRecord } from '../types';
+import type { AskResponse, CounterfactualReplayResponse, MemoryRecord } from '../types';
 import { CategoryBadge, NewlyLearnedBadge, RichInlineText, SourceBadge } from './BadgeHelpers';
 
 interface LearningLabViewProps {
@@ -24,17 +27,41 @@ interface LearningLabViewProps {
     recommendation_update: string;
     severity: 'P0' | 'P1' | 'P2';
   }) => Promise<MemoryRecord[]>;
+  onCompareReplay: (proposedChange: string, targetServiceId?: string | null) => Promise<CounterfactualReplayResponse>;
   onResetDemo: () => Promise<void>;
 }
 
 const LEARNING_QUERY =
   'We are designing a new high-throughput batch settlement job (~15k writes/sec). Should we route it directly through PgBouncer to ledger-db?';
 
+const REPLAY_SCENARIOS = [
+  {
+    label: 'Swap Legacy Payment Auth to OAuth3',
+    targetId: 'payment-auth',
+    change: 'Replace legacy HMAC-SHA256 payment authentication with OAuth3 JWT bearer tokens across Payment Auth Service.',
+  },
+  {
+    label: 'Rename Payment API Response Fields',
+    targetId: 'payment-api',
+    change: 'Nest transaction_ref_id under metadata and rename next_action in Payment Intent API v2 response.',
+  },
+  {
+    label: 'Run 15k Batch Writes Through PgBouncer',
+    targetId: 'settlement-batch',
+    change: 'Scale Batch Settlement Worker to write 15,000 rows/sec directly through PgBouncer to Ledger Core DB.',
+  },
+];
+
 export const LearningLabView: React.FC<LearningLabViewProps> = ({
   onAskQuery,
   onConfirmIncident,
+  onCompareReplay,
   onResetDemo,
 }) => {
+  const [replay, setReplay] = useState<CounterfactualReplayResponse | null>(null);
+  const [replayLoading, setReplayLoading] = useState(false);
+  const [selectedScenarioIdx, setSelectedScenarioIdx] = useState(0);
+
   const [beforeSnap, setBeforeSnap] = useState<AskResponse | null>(null);
   const [afterSnap, setAfterSnap] = useState<AskResponse | null>(null);
   const [learnedMemories, setLearnedMemories] = useState<MemoryRecord[]>([]);
@@ -55,6 +82,22 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
   const [recommendationUpdate, setRecommendationUpdate] = useState(
     'Do NOT send >10k writes/sec directly through PgBouncer to Ledger Core DB; buffer batches in Kafka first with 250-row chunks.'
   );
+
+  const runCompare = async (idx: number) => {
+    setSelectedScenarioIdx(idx);
+    setReplayLoading(true);
+    try {
+      const sc = REPLAY_SCENARIOS[idx];
+      const res = await onCompareReplay(sc.change, sc.targetId);
+      setReplay(res);
+    } finally {
+      setReplayLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void runCompare(0);
+  }, []);
 
   const runStep1Baseline = async () => {
     setBusyStep(1);
@@ -103,6 +146,7 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
       setBeforeSnap(null);
       setAfterSnap(null);
       setLearnedMemories([]);
+      await runCompare(selectedScenarioIdx);
     } finally {
       setBusyStep(null);
     }
@@ -110,34 +154,171 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
+      {/* SECTION 1: COUNTERFACTUAL REPLAY (WITHOUT MEMORY VS WITH HINDSIGHT) */}
+      <div className="glass-panel rounded-2xl p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="accent-badge inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold">
+              <GitCompare className="h-3.5 w-3.5" />
+              Counterfactual Replay · Without Memory vs. With Hindsight
+            </div>
+            <h2 className="mt-2.5 text-xl font-extrabold tracking-tight text-white">
+              Compare What a Stateless AI Misses vs. What CROSSMIND Catches
+            </h2>
+            <p className="mt-1 text-sm text-slate-300">
+              Pick a proposed engineering change and click Compare to see why ordinary AI approves dangerous changes while Hindsight catches real organizational history.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void runCompare(selectedScenarioIdx)}
+            disabled={replayLoading}
+            className="accent-gradient-btn inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition hover:brightness-110 disabled:opacity-50"
+          >
+            <GitCompare className="h-4 w-4" />
+            {replayLoading ? 'Comparing...' : 'Compare'}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {REPLAY_SCENARIOS.map((sc, idx) => (
+            <button
+              key={sc.label}
+              type="button"
+              onClick={() => void runCompare(idx)}
+              className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                selectedScenarioIdx === idx
+                  ? 'accent-badge'
+                  : 'surface-pill text-slate-300 hover:text-white'
+              }`}
+            >
+              {sc.label}
+            </button>
+          ))}
+        </div>
+
+        {replay && (
+          <>
+            <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/[0.08] px-4 py-3 text-xs font-medium text-cyan-100">
+              <span className="font-bold text-cyan-300">Replay Delta:</span> {replay.delta_summary}
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              {/* WITHOUT MEMORY */}
+              <div className="surface-inset rounded-2xl p-5 space-y-3">
+                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                  <div className="flex items-center gap-2">
+                    <EyeOff className="h-4 w-4 text-slate-400" />
+                    <span className="text-sm font-bold text-slate-200">
+                      {replay.without_memory.label}
+                    </span>
+                  </div>
+                  <span className="rounded-full border border-emerald-500/35 bg-emerald-500/15 px-3 py-0.5 font-mono text-xs font-bold text-emerald-300">
+                    {replay.without_memory.verdict} · {replay.without_memory.risk_score}/100
+                  </span>
+                </div>
+
+                <p className="text-xs leading-relaxed text-slate-300">
+                  {replay.without_memory.reasoning}
+                </p>
+
+                <div className="rounded-xl border border-rose-500/25 bg-rose-500/[0.07] p-3">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-rose-300">
+                    Critical Blind Spots Missed ({replay.without_memory.blind_spots.length})
+                  </div>
+                  <ul className="mt-2 space-y-1 text-xs text-rose-200/90">
+                    {replay.without_memory.blind_spots.map((b, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <AlertOctagon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
+                        <span>{b}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="font-mono text-[11px] text-slate-500">
+                  Source Proof: {replay.without_memory.traceability_pct}% (No team memory)
+                </div>
+              </div>
+
+              {/* WITH HINDSIGHT */}
+              <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.06] p-5 space-y-3">
+                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                  <div className="flex items-center gap-2">
+                    <Brain className="h-4 w-4 text-emerald-400" />
+                    <span className="text-sm font-bold text-white">
+                      {replay.with_hindsight.label}
+                    </span>
+                  </div>
+                  <span
+                    className={`rounded-full border px-3 py-0.5 font-mono text-xs font-bold ${
+                      replay.with_hindsight.verdict === 'BLOCK'
+                        ? 'border-rose-500/45 bg-rose-500/20 text-rose-200'
+                        : replay.with_hindsight.verdict === 'WARN'
+                          ? 'border-amber-500/45 bg-amber-500/20 text-amber-200'
+                          : 'border-emerald-500/45 bg-emerald-500/20 text-emerald-200'
+                    }`}
+                  >
+                    {replay.with_hindsight.verdict} · {replay.with_hindsight.risk_score}/100
+                  </span>
+                </div>
+
+                <p className="text-xs leading-relaxed text-slate-100">
+                  {replay.with_hindsight.reasoning}
+                </p>
+
+                <div className="rounded-xl border border-emerald-500/25 bg-[#06080D]/80 p-3">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                    Evidence Cited Automatically ({replay.with_hindsight.citations.length})
+                  </div>
+                  <ul className="mt-2 space-y-1 text-xs text-emerald-100">
+                    {replay.with_hindsight.citations.map((c, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                        <span>{c}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="flex items-center justify-between font-mono text-[11px] text-emerald-300">
+                  <span>Source Proof: {replay.with_hindsight.traceability_pct}% Sourced</span>
+                  <span>{replay.latency_ms}ms</span>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* SECTION 2: 3-STEP LIVE LEARNING SEQUENCE */}
       <div className="glass-panel relative overflow-hidden rounded-2xl border-cyan-500/25 p-6">
         <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-cyan-500/12 blur-3xl" />
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/35 bg-cyan-400/10 px-3 py-1 text-xs font-semibold text-cyan-200">
-              <GitCompare className="h-3.5 w-3.5" />
-              Live Memory Evolution · Before vs. After
+              <Sparkles className="h-3.5 w-3.5" />
+              Live Memory Evolution · Record a New Incident
             </div>
             <h2 className="mt-2.5 text-xl font-extrabold tracking-tight text-white">
               Watch CROSSMIND Learn From Real Experience
             </h2>
             <p className="mt-1 max-w-3xl text-sm text-slate-300">
-              Ordinary AI forgets everything after a conversation ends. Run these 3 steps to see how recording one real incident permanently upgrades CROSSMIND&apos;s advice.
+              Run these 3 steps to record a brand-new outage into Hindsight persistent memory and watch CROSSMIND immediately update its future advice.
             </p>
           </div>
           <button
             onClick={handleReset}
             disabled={busyStep !== null}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-white/30 hover:bg-white/[0.08]"
+            className="surface-pill inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-white/30"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Reset Demo
           </button>
         </div>
 
-        {/* 3-Step Interactive Control Rail */}
         <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
           <button
             onClick={runStep1Baseline}
@@ -145,7 +326,7 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
             className={`flex items-center justify-between rounded-xl border p-4 text-left transition ${
               beforeSnap
                 ? 'border-emerald-500/45 bg-emerald-500/10'
-                : 'border-white/15 bg-[#06080D]/85 hover:border-cyan-400/60'
+                : 'surface-inset hover:border-cyan-400/60'
             }`}
           >
             <div>
@@ -168,7 +349,7 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
             className={`flex items-center justify-between rounded-xl border p-4 text-left transition ${
               learnedMemories.length > 0
                 ? 'border-emerald-500/45 bg-emerald-500/10'
-                : 'border-white/15 bg-[#06080D]/85 hover:border-rose-400/60'
+                : 'surface-inset hover:border-rose-400/60'
             }`}
           >
             <div>
@@ -177,7 +358,7 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
               </div>
               <div className="mt-1 text-sm font-bold text-white">Record Real Outage</div>
               <div className="mt-0.5 text-xs text-slate-400">
-                Save the outage cause & fix into persistent memory
+                Save the outage cause &amp; fix into persistent memory
               </div>
             </div>
             <span className="rounded-xl bg-rose-500/15 p-2.5 text-rose-300">
@@ -196,15 +377,15 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
               afterSnap
                 ? 'border-cyan-400/60 bg-cyan-500/15'
                 : learnedMemories.length === 0
-                  ? 'border-white/6 bg-[#06080D]/40 opacity-50 cursor-not-allowed'
-                  : 'border-white/15 bg-[#06080D]/85 hover:border-cyan-400/60'
+                  ? 'surface-inset opacity-50 cursor-not-allowed'
+                  : 'surface-inset hover:border-cyan-400/60'
             }`}
           >
             <div>
               <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
                 Step 3 · After Learning
               </div>
-              <div className="mt-1 text-sm font-bold text-white">Ask Again & Compare</div>
+              <div className="mt-1 text-sm font-bold text-white">Ask Again &amp; Compare</div>
               <div className="mt-0.5 text-xs text-slate-400">
                 Watch the AI change its warning automatically
               </div>
@@ -231,7 +412,7 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
             <input
               value={incidentTitle}
               onChange={(e) => setIncidentTitle(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-white/12 bg-[#06080D] px-3.5 py-2 text-xs text-slate-100 outline-none focus:border-rose-400"
+              className="surface-inset mt-1 w-full rounded-xl px-3.5 py-2 text-xs text-slate-100 outline-none focus:border-rose-400"
             />
           </div>
           <div>
@@ -239,7 +420,7 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
             <input
               value={symptom}
               onChange={(e) => setSymptom(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-white/12 bg-[#06080D] px-3.5 py-2 text-xs text-slate-100 outline-none focus:border-rose-400"
+              className="surface-inset mt-1 w-full rounded-xl px-3.5 py-2 text-xs text-slate-100 outline-none focus:border-rose-400"
             />
           </div>
           <div>
@@ -247,7 +428,7 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
             <input
               value={rootCause}
               onChange={(e) => setRootCause(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-white/12 bg-[#06080D] px-3.5 py-2 text-xs text-slate-100 outline-none focus:border-rose-400"
+              className="surface-inset mt-1 w-full rounded-xl px-3.5 py-2 text-xs text-slate-100 outline-none focus:border-rose-400"
             />
           </div>
           <div>
@@ -255,7 +436,7 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
             <input
               value={recommendationUpdate}
               onChange={(e) => setRecommendationUpdate(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-white/12 bg-[#06080D] px-3.5 py-2 text-xs text-slate-100 outline-none focus:border-cyan-400"
+              className="surface-inset mt-1 w-full rounded-xl px-3.5 py-2 text-xs text-slate-100 outline-none focus:border-cyan-400"
             />
           </div>
         </div>
@@ -270,7 +451,7 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
           </div>
           <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
             {learnedMemories.map((m) => (
-              <div key={m.id} className="rounded-xl border border-cyan-400/35 bg-[#06080D]/90 p-4">
+              <div key={m.id} className="surface-inset rounded-xl border border-cyan-400/35 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <CategoryBadge category={m.category} />
                   <NewlyLearnedBadge />
@@ -290,7 +471,6 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
 
       {/* Side-by-Side Before vs. After Comparison */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* BEFORE */}
         <div className="glass-panel rounded-2xl p-5">
           <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
             <div>
@@ -310,7 +490,7 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
 
           {beforeSnap ? (
             <div className="mt-4 space-y-3">
-              <div className="rounded-xl border border-white/10 bg-[#06080D] p-3.5">
+              <div className="surface-inset rounded-xl p-3.5">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   Original Design Note
                 </div>
@@ -318,7 +498,7 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
                   <RichInlineText text={beforeSnap.historical_context} />
                 </p>
               </div>
-              <div className="rounded-xl border border-white/10 bg-[#06080D] p-3.5">
+              <div className="surface-inset rounded-xl p-3.5">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   Known Incidents
                 </div>
@@ -336,13 +516,12 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
               </div>
             </div>
           ) : (
-            <div className="py-14 text-center text-xs text-slate-500">
+            <div className="py-12 text-center text-xs text-slate-500">
               Click <span className="font-semibold text-cyan-300">Step 1 · Ask Baseline Question</span> to see what the AI knew before.
             </div>
           )}
         </div>
 
-        {/* AFTER */}
         <div
           className={`rounded-2xl border p-5 transition ${
             afterSnap
@@ -368,7 +547,7 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
 
           {afterSnap ? (
             <div className="mt-4 space-y-3">
-              <div className="rounded-xl border border-white/10 bg-[#06080D] p-3.5">
+              <div className="surface-inset rounded-xl p-3.5">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   Original Design Note
                 </div>
@@ -394,7 +573,7 @@ export const LearningLabView: React.FC<LearningLabViewProps> = ({
               </div>
             </div>
           ) : (
-            <div className="py-14 text-center text-xs text-slate-500">
+            <div className="py-12 text-center text-xs text-slate-500">
               Complete Step 2 and Step 3 to compare the before and after answers side by side.
             </div>
           )}

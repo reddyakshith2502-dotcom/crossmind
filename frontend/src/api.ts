@@ -1,5 +1,6 @@
 import type {
   AskResponse,
+  CounterfactualReplayResponse,
   DependencyEdge,
   ImpactAnalyzeResponse,
   MemoryCategory,
@@ -118,4 +119,13 @@ export const api = {
     ),
   getOnboardingBrief: (roleId: string) =>
     request<OnboardingBriefResponse>(`/api/onboarding/${encodeURIComponent(roleId)}`),
+  compareReplay: (payload: {
+    proposed_change: string;
+    target_service_id?: string | null;
+    role_id: string;
+  }) =>
+    request<CounterfactualReplayResponse>('/api/replay/compare', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };

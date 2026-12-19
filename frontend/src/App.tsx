@@ -637,6 +637,7 @@ export function App() {
           edgesCount={metrics?.edges_count || edges.length || 10}
           onPrimaryAction={() => jumpToWorkspace('ask')}
           onSecondaryAction={() => jumpToWorkspace('graph')}
+          onCompareAction={() => jumpToWorkspace('learning')}
           onScrollToWorkspace={() => jumpToWorkspace()}
         />
 
@@ -780,6 +781,7 @@ export function App() {
               variant={variant}
               memoryCount={metrics?.total_memories || memories.length || 10}
               newlyLearnedCount={metrics?.newly_learned_count || 0}
+              onNotify={showToast}
               onJumpToGraph={(serviceId) => {
                 if (serviceId) setSelectedServiceId(serviceId);
                 setActiveTab('graph');
@@ -813,6 +815,13 @@ export function App() {
             <LearningLabView
               onAskQuery={(q) => handleAsk(q)}
               onConfirmIncident={handleConfirmIncident}
+              onCompareReplay={(change, targetId) =>
+                api.compareReplay({
+                  proposed_change: change,
+                  target_service_id: targetId || null,
+                  role_id: roleId,
+                })
+              }
               onResetDemo={handleResetDemo}
             />
           )}

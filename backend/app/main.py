@@ -13,6 +13,8 @@ from app.models import (
     AskRequest,
     AskResponse,
     ConfirmIncidentRequest,
+    CounterfactualReplayRequest,
+    CounterfactualReplayResponse,
     ImpactAnalyzeRequest,
     ImpactAnalyzeResponse,
     IngestKnowledgeRequest,
@@ -114,6 +116,11 @@ def get_decision_timeline(role_id: str = "lead_eng") -> dict:
 @app.get("/api/onboarding/{role_id}", response_model=OnboardingBriefResponse)
 def get_onboarding_brief(role_id: str) -> OnboardingBriefResponse:
     return pr_gate_service.get_onboarding_brief(role_id=role_id)
+
+
+@app.post("/api/replay/compare", response_model=CounterfactualReplayResponse)
+async def compare_counterfactual_replay(req: CounterfactualReplayRequest) -> CounterfactualReplayResponse:
+    return await pr_gate_service.counterfactual_replay(req)
 
 
 @app.post("/api/knowledge/ingest")

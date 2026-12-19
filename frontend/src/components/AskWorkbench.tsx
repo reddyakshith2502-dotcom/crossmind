@@ -11,6 +11,8 @@ import {
   FileWarning,
   History,
   Lock,
+  Mic,
+  MicOff,
   Search,
   Sparkles,
   Zap,
@@ -36,6 +38,7 @@ interface AskWorkbenchProps {
   variant: ColorVariant;
   memoryCount: number;
   newlyLearnedCount: number;
+  onNotify?: (msg: string) => void;
 }
 
 const PRESET_QUESTIONS = [
@@ -71,9 +74,56 @@ export const AskWorkbench: React.FC<AskWorkbenchProps> = ({
   variant,
   memoryCount,
   newlyLearnedCount,
+  onNotify,
 }) => {
   const [query, setQuery] = useState(PRESET_QUESTIONS[0].query);
   const [copiedBrief, setCopiedBrief] = useState(false);
+  const [listening, setListening] = useState(false);
+
+  const handleSpeak = () => {
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: () => void;
+        onend: () => void;
+        start: () => void;
+        stop: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: () => void;
+        onend: () => void;
+        start: () => void;
+        stop: () => void;
+      };
+    };
+    const Rec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!Rec) {
+      onNotify?.('Voice input requires Chrome or Edge browser microphone support.');
+      return;
+    }
+    const recognition = new Rec();
+    recognition.lang = 'en-US';
+    recognition.interimResults = false;
+    setListening(true);
+    recognition.onresult = (event) => {
+      const spoken = event.results?.[0]?.[0]?.transcript;
+      if (spoken) {
+        setQuery(spoken);
+        void onAsk(spoken);
+      }
+    };
+    recognition.onerror = () => {
+      setListening(false);
+      onNotify?.('Microphone permission denied or unavailable.');
+    };
+    recognition.onend = () => setListening(false);
+    recognition.start();
+  };
 
   const handleCopyBrief = async () => {
     if (!lastResponse) return;
@@ -146,6 +196,19 @@ export const AskWorkbench: React.FC<AskWorkbenchProps> = ({
                   className="w-full rounded-xl border border-white/15 bg-[#06080D] py-3.5 pl-11 pr-4 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-cyan-400/70 focus:ring-2 focus:ring-cyan-500/25"
                 />
               </div>
+              <button
+                type="button"
+                onClick={handleSpeak}
+                className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-3.5 text-sm font-semibold transition ${
+                  listening
+                    ? 'border-rose-400 bg-rose-500/20 text-rose-200 animate-pulse'
+                    : 'surface-solid text-main hover:border-white/30'
+                }`}
+                title="Speak your question using your microphone"
+              >
+                {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                <span>{listening ? 'Listening...' : 'Speak'}</span>
+              </button>
               <button
                 type="submit"
                 disabled={loading}

@@ -230,3 +230,31 @@ class OnboardingBriefResponse(BaseModel):
     accessible_count: int
     redacted_notice: Optional[RedactedNotice] = None
 
+
+class CounterfactualReplayRequest(BaseModel):
+    proposed_change: str
+    target_service_id: Optional[str] = None
+    role_id: str = "lead_eng"
+
+
+class ReplaySide(BaseModel):
+    label: str
+    verdict: Literal["APPROVE", "WARN", "BLOCK"]
+    risk_score: int
+    reasoning: str
+    citations: list[str] = Field(default_factory=list)
+    blind_spots: list[str] = Field(default_factory=list)
+    traceability_pct: int
+
+
+class CounterfactualReplayResponse(BaseModel):
+    proposed_change: str
+    target_service_name: str
+    without_memory: ReplaySide
+    with_hindsight: ReplaySide
+    delta_summary: str
+    recalled_memories: list[RecallTraceItem] = Field(default_factory=list)
+    affected_services_count: int
+    redacted_notice: Optional[RedactedNotice] = None
+    latency_ms: float
+

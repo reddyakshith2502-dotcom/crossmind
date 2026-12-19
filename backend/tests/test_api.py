@@ -138,3 +138,23 @@ def test_pr_safety_gate_timeline_and_onboarding() -> None:
     assert ob_data["redacted_notice"] is not None
     assert len(ob_data["top_rules"]) >= 1
 
+
+def test_counterfactual_replay_compare() -> None:
+    _use_temp_db()
+    client = TestClient(app)
+    res = client.post(
+        "/api/replay/compare",
+        json={
+            "proposed_change": "Replace legacy HMAC-SHA256 payment auth with OAuth3 JWT tokens",
+            "target_service_id": "payment-auth",
+            "role_id": "lead_eng",
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["without_memory"]["verdict"] == "APPROVE"
+    assert data["with_hindsight"]["verdict"] in ("WARN", "BLOCK")
+    assert data["with_hindsight"]["risk_score"] > data["without_memory"]["risk_score"]
+    assert len(data["with_hindsight"]["citations"]) >= 1
+
+

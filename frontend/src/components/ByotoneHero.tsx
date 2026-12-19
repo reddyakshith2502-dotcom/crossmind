@@ -9,6 +9,7 @@ interface ByotoneHeroProps {
   edgesCount: number;
   onPrimaryAction: () => void;
   onSecondaryAction: () => void;
+  onCompareAction: () => void;
   onScrollToWorkspace: () => void;
 }
 
@@ -19,6 +20,7 @@ export const ByotoneHero: React.FC<ByotoneHeroProps> = ({
   edgesCount,
   onPrimaryAction,
   onSecondaryAction,
+  onCompareAction,
   onScrollToWorkspace,
 }) => {
   const palette = COLOR_VARIANTS[variant];
@@ -95,6 +97,13 @@ export const ByotoneHero: React.FC<ByotoneHeroProps> = ({
                 className="surface-solid rounded-full px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-main transition hover:border-white/35 active:scale-[0.98]"
               >
                 Impact Map 3D
+              </button>
+              <button
+                type="button"
+                onClick={onCompareAction}
+                className="surface-solid rounded-full px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-main transition hover:border-white/35 active:scale-[0.98]"
+              >
+                Compare Replay
               </button>
             </div>
           </div>
