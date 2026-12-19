@@ -8,11 +8,11 @@
 
     /* Default Dark Obsidian Palette */
     --bg-canvas: #05070c;
-    --bg-header: rgba(6, 9, 16, 0.84);
-    --bg-subnav: rgba(9, 13, 22, 0.9);
-    --bg-card: rgba(14, 19, 32, 0.88);
-    --bg-card-solid: #0c101a;
-    --bg-inset: #06080e;
+    --bg-header: rgba(6, 9, 16, 0.72);
+    --bg-subnav: rgba(9, 13, 22, 0.76);
+    --bg-card: rgba(13, 18, 31, 0.78);
+    --bg-card-solid: rgba(12, 16, 26, 0.88);
+    --bg-inset: rgba(6, 8, 14, 0.76);
     --bg-pill: rgba(255, 255, 255, 0.045);
     --border-subtle: rgba(255, 255, 255, 0.1);
     --border-strong: rgba(255, 255, 255, 0.2);
@@ -37,12 +37,12 @@
 
   /* LIGHT THEME — Frosted Pearl & Executive Studio */
   html[data-theme="light"] {
-    --bg-canvas: #eef3fb;
-    --bg-header: rgba(255, 255, 255, 0.86);
-    --bg-subnav: rgba(246, 249, 254, 0.92);
-    --bg-card: rgba(255, 255, 255, 0.9);
-    --bg-card-solid: #ffffff;
-    --bg-inset: #f4f7fc;
+    --bg-canvas: #eaf0fa;
+    --bg-header: rgba(255, 255, 255, 0.76);
+    --bg-subnav: rgba(246, 249, 254, 0.82);
+    --bg-card: rgba(255, 255, 255, 0.82);
+    --bg-card-solid: rgba(255, 255, 255, 0.9);
+    --bg-inset: rgba(244, 247, 252, 0.86);
     --bg-pill: rgba(15, 23, 42, 0.045);
     --border-subtle: rgba(15, 23, 42, 0.1);
     --border-strong: rgba(15, 23, 42, 0.18);
@@ -122,11 +122,9 @@
 
 /* Dynamic Theme Surfaces */
 .app-shell {
-  background-color: var(--bg-canvas);
+  background-color: transparent;
   color: var(--text-main);
-  background-image:
-    radial-gradient(ellipse 68% 42% at 12% -8%, var(--accent-glow-1), transparent 70%),
-    radial-gradient(ellipse 58% 38% at 88% -8%, var(--accent-glow-2), transparent 70%);
+  position: relative;
 }
 
 .app-header {

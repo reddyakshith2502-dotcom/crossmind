@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { api } from './api';
 import { AskWorkbench } from './components/AskWorkbench';
+import { Background3D } from './components/Background3D';
 import { CommandPalette, type CommandTabKey } from './components/CommandPalette';
 import { DependencyGraphView } from './components/DependencyGraphView';
 import { LearningLabView } from './components/LearningLabView';
@@ -345,6 +346,8 @@ export function App() {
 
   return (
     <div className="app-shell min-h-screen">
+      <Background3D theme={theme} variant={variant} />
+      <div className="relative z-10">
       {/* Floating Toast */}
       {toast && (
         <div className="glass-panel fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-main shadow-2xl">
@@ -683,6 +686,7 @@ export function App() {
         }}
         onResetDemo={handleResetDemo}
       />
+      </div>
     </div>
   );
 }
