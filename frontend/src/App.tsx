@@ -302,45 +302,58 @@ export function App() {
       description: '',
     } satisfies UserRoleProfile);
 
-  const navTabs: { key: TabKey; label: string; hint: string; icon: React.ReactNode; badge?: string }[] = [
+  const navTabs: {
+    key: TabKey;
+    chapter: string;
+    label: string;
+    hint: string;
+    icon: React.ReactNode;
+    badge?: string;
+  }[] = [
     {
       key: 'ask',
+      chapter: 'A',
       label: 'Ask Team Memory',
       hint: 'Why decisions were made',
-      icon: <MessageSquareText className="h-4 w-4" />,
+      icon: <MessageSquareText className="h-3.5 w-3.5" />,
     },
     {
       key: 'graph',
+      chapter: 'B',
       label: 'Change Impact Map',
       hint: 'See what might break',
-      icon: <Network className="h-4 w-4" />,
-      badge: 'Core',
+      icon: <Network className="h-3.5 w-3.5" />,
+      badge: '3D',
     },
     {
       key: 'pr_gate',
+      chapter: 'C',
       label: 'PR Safety Gate',
       hint: 'Scan code diffs before merging',
-      icon: <GitPullRequest className="h-4 w-4" />,
+      icon: <GitPullRequest className="h-3.5 w-3.5" />,
       badge: 'Pro',
     },
     {
       key: 'learning',
+      chapter: 'D',
       label: 'Live Learning Demo',
       hint: 'Before vs. After',
-      icon: <GitCompare className="h-4 w-4" />,
+      icon: <GitCompare className="h-3.5 w-3.5" />,
     },
     {
       key: 'memories',
+      chapter: 'E',
       label: 'History & Library',
       hint: 'Timeline, notes & onboarding guide',
-      icon: <Database className="h-4 w-4" />,
+      icon: <Database className="h-3.5 w-3.5" />,
       badge: metrics ? String(metrics.total_memories) : undefined,
     },
     {
       key: 'telemetry',
+      chapter: 'F',
       label: 'Trust & Activity',
       hint: 'Privacy & accuracy',
-      icon: <Activity className="h-4 w-4" />,
+      icon: <Activity className="h-3.5 w-3.5" />,
     },
   ];
 
@@ -366,16 +379,19 @@ export function App() {
             </div>
             <div>
               <div className="flex items-center gap-2.5">
-                <h1 className="font-display text-base font-extrabold tracking-tight text-white">
-                  CROSSMIND AI
+                <h1 className="font-display text-base font-bold tracking-tight text-white">
+                  CROSSMIND
                 </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                <span className="font-mono text-[10px] uppercase tracking-widest text-muted">
+                  // VelocePay
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-emerald-300">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  3D · LIVE MEMORY
+                  Hindsight · Active
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
-                Team Memory &amp; Change Impact Assistant · VelocePay Systems
+              <p className="font-mono text-[11px] tracking-tight text-slate-400">
+                Organizational Memory &amp; Dependency Intelligence · {COLOR_VARIANTS[variant].code}
               </p>
             </div>
           </div>
@@ -486,19 +502,22 @@ export function App() {
                     key={tab.key}
                     onClick={() => setActiveTab(tab.key)}
                     title={tab.hint}
-                    className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                    className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition ${
                       active
                         ? 'bg-white/[0.1] text-white shadow-inner ring-1 ring-white/20'
                         : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
                     }`}
                   >
+                    <span className={`font-mono text-[10px] ${active ? 'text-cyan-400' : 'text-slate-500'}`}>
+                      [{tab.chapter}]
+                    </span>
                     <span className={active ? 'text-cyan-400' : 'text-slate-500'}>{tab.icon}</span>
                     <span>{tab.label}</span>
                     {tab.badge && (
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        className={`rounded-full px-1.5 py-0.5 font-mono text-[9.5px] font-semibold ${
                           active
-                            ? 'bg-cyan-400/20 text-cyan-200'
+                            ? 'accent-badge'
                             : 'bg-white/[0.07] text-slate-400'
                         }`}
                       >

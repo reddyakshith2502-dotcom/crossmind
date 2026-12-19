@@ -205,7 +205,11 @@ export const HindsightCore3D: React.FC<HindsightCore3DProps> = ({
   }, [theme, variant, pulseActive]);
 
   return (
-    <div className="relative flex flex-col items-center justify-center rounded-2xl border border-white/10 surface-inset p-3">
+    <div className="surface-inset relative flex flex-col items-center justify-center rounded-2xl p-3.5 backdrop-blur-md">
+      <div className="mb-1 flex w-full items-center justify-between px-1 font-mono text-[9.5px] uppercase tracking-widest text-muted">
+        <span>Core // 3D</span>
+        <span>{newlyLearnedCount > 0 ? `+${newlyLearnedCount} Sync` : 'Synced'}</span>
+      </div>
       <canvas
         ref={canvasRef}
         onPointerDown={(e) => {
@@ -230,19 +234,13 @@ export const HindsightCore3D: React.FC<HindsightCore3DProps> = ({
         onPointerLeave={() => {
           rotRef.current.dragging = false;
         }}
-        className="h-[186px] w-[186px] cursor-grab active:cursor-grabbing touch-none"
+        className="h-[176px] w-[176px] cursor-grab active:cursor-grabbing touch-none"
         title="Drag to spin the 3D Hindsight Memory Core"
       />
-      <div className="mt-1 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-muted">
-        <span>3D Memory Core</span>
+      <div className="mt-1 flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-muted">
+        <span>Hindsight</span>
         <span>·</span>
         <span className="text-main">{memoryCount} Nodes</span>
-        {newlyLearnedCount > 0 && (
-          <>
-            <span>·</span>
-            <span className="text-cyan-300">+{newlyLearnedCount} New</span>
-          </>
-        )}
       </div>
     </div>
   );

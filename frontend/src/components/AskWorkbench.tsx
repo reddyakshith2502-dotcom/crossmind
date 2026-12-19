@@ -117,14 +117,19 @@ export const AskWorkbench: React.FC<AskWorkbenchProps> = ({
           <div className="flex flex-col gap-5 lg:col-span-9">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="accent-badge inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Viewing as {currentRole.name} · {currentRole.team}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-[10.5px] uppercase tracking-widest text-muted">
+                    [ A ] Organizational Recall
+                  </span>
+                  <span className="accent-badge inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
+                    <Sparkles className="h-3 w-3" />
+                    {currentRole.name} · {currentRole.team}
+                  </span>
                 </div>
-                <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-white">
+                <h2 className="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-[28px]">
                   Ask Why Any Technical Decision Was Made
                 </h2>
-                <p className="mt-1.5 max-w-2xl text-sm text-slate-300">
+                <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-300">
                   Search across past design docs, outages, team chats, and code changes—every answer includes real proof and respects your team permissions.
                 </p>
               </div>
